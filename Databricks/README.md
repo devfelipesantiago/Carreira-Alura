@@ -23,7 +23,7 @@ Para cada aula, siga sempre esta ordem:
 | 01 | O Databricks e o mercado de dados | Anotada |
 | 02 | Explorando o ambiente | Anotada |
 | 03 | Primeira análise de dados | Anotada |
-| 04 | SQL no Databricks | Pendente |
+| 04 | SQL no Databricks | Anotada |
 | 05 | Organização e boas práticas desde o início | Pendente |
 
 ## O projeto do curso
@@ -564,6 +564,272 @@ Por isso, a recomendação é sempre revisar os tipos sugeridos na prévia da im
 
 ---
 
+## Aula 04 · SQL no Databricks
+
+> **Roteiro da aula:** 1) SQL no contexto do Databricks (vídeo) · 2) Adoção de animais por nível de urgência no ADOPET · 3) Consultas com IA como par de programação (vídeo) · 4) Análise de tendências de visualização na Screen Match · 5) Filtros, agregações e joins (vídeo) · 6) Gerenciamento de inventário na loja Meu Pequeno Grimório · 7) Criação e consulta de tabelas simples (vídeo) · 8) Gerenciando custos de serviços no Petpark · 9) Faça como eu fiz: SQL no Databricks · 10) Para saber mais: uso de joins em SQL · 11) O que aprendemos?
+
+> **Tabelas usadas nesta aula:** além de `workspace.default.funcionarios`, os exemplos assumem que já existem no catálogo as tabelas `animais`, `adocoes` e `demissoes`. Se alguma não existir no seu ambiente, confira o **Catalog** antes de rodar as consultas.
+
+### Vídeo 1 — SQL no contexto do Databricks
+
+#### Objetivo
+
+Entender o que muda quando o SQL roda no Databricks e executar uma consulta completa no notebook.
+
+O SQL do Databricks se chama **Spark SQL**. A linguagem é a mesma que você já conhece, a diferença está na execução: em vez de um único servidor, a consulta é distribuída e processada em paralelo pelo cluster, o que permite trabalhar com volumes bem maiores.
+
+#### Passo a passo
+
+1. Abra o notebook e confirme a conexão/warehouse no canto superior direito.
+2. Crie uma célula nova com o ícone `+` e deixe a linguagem em SQL.
+3. Escreva a consulta e execute com `Shift + Enter`.
+4. Confira a tabela de resultado e o gráfico gerado a partir dela.
+5. Salve o notebook com `Ctrl + S`.
+
+```sql
+SELECT departamento, AVG(salario) AS salario_medio
+FROM workspace.default.funcionarios
+GROUP BY departamento
+ORDER BY salario_medio DESC;
+```
+
+**Resultado esperado:** salário médio por departamento, do maior para o menor, com **Operações** no topo. Repare que aqui entra o `ORDER BY salario_medio DESC`: ordenar pelo apelido da coluna calculada deixa o ranking pronto para leitura.
+
+### Exercício 2 — Adoção de animais por nível de urgência no ADOPET
+
+Cenário: a ONG ADOPET tem as tabelas `animais` (`id_animal`, `nome_animal`, `especie`, `raca`, `idade`, `nivel_urgencia`), `adocoes` (`id_adocao`, `id_animal`, `id_adotante`, `data_adocao`) e `adotantes` (`id_adotante`, `nome_adotante`, `cidade`). O pedido é contar as adoções por `nivel_urgencia`, ordenando do mais urgente para o menos urgente.
+
+A chave do raciocínio: a urgência está em `animais` e a adoção está em `adocoes`, então é preciso **juntar as duas tabelas** antes de agrupar. E urgência não ordena alfabeticamente na ordem certa, por isso a ordenação usa `CASE`.
+
+<details>
+<summary>Gabarito comentado (abra só depois de responder)</summary>
+
+A alternativa correta junta `animais` com `adocoes`, agrupa por `nivel_urgencia` e ordena com `CASE` na sequência alta, média, baixa. Em SQL:
+
+```sql
+SELECT a.nivel_urgencia, COUNT(*) AS total_adocoes
+FROM workspace.default.animais a
+INNER JOIN workspace.default.adocoes d
+  ON a.id_animal = d.id_animal
+GROUP BY a.nivel_urgencia
+ORDER BY CASE a.nivel_urgencia
+  WHEN 'alta' THEN 1
+  WHEN 'média' THEN 2
+  WHEN 'baixa' THEN 3
+  ELSE 4
+END;
+```
+
+Antes de rodar, confira os valores reais da coluna com `SELECT DISTINCT nivel_urgencia FROM workspace.default.animais;`, porque acento ou maiúscula diferente faz o `CASE` cair no `ELSE`. Contar só `animais` mede animais cadastrados, não adoções; agrupar por cidade ou espécie responde outra pergunta.
+
+</details>
+
+### Vídeo 3 — Consultas com IA como par de programação
+
+#### Objetivo
+
+Usar a IA para gerar uma consulta com join e cálculo de datas, conferindo o resultado antes de confiar nele.
+
+#### Passo a passo
+
+1. Abra o notebook `03 Consultas com IA` e acione o **AI Assistant** pelo ícone de estrela roxa.
+2. Peça em linguagem natural o tempo médio entre o cadastro do animal e a adoção, por espécie.
+3. Confira tabelas, colunas e a lógica da consulta gerada. Só então execute.
+
+```sql
+SELECT
+    a.especie,
+    AVG(DATEDIFF(d.data_adocao, a.data_cadastro)) AS tempo_medio_adocao_dias
+FROM workspace.default.animais a
+INNER JOIN workspace.default.adocoes d
+    ON a.id_animal = d.id_animal
+GROUP BY a.especie
+ORDER BY tempo_medio_adocao_dias DESC;
+```
+
+Lendo a consulta:
+
+- `DATEDIFF(data_final, data_inicial)` retorna a diferença em **dias**. A ordem importa: invertida, o resultado fica negativo.
+- O `INNER JOIN` liga cada adoção ao seu animal por `id_animal`. Animal sem adoção fica fora, o que é correto aqui, porque ele ainda não tem tempo até a adoção.
+- `AVG` tira a média dos dias por espécie.
+
+**Resultado esperado:** `cachorro` no topo, como a espécie que mais demora para ser adotada.
+
+> **Confira a coluna `data_cadastro`:** ela aparece nesta consulta, mas não estava na lista de colunas do exercício anterior. Antes de executar, rode `DESCRIBE TABLE workspace.default.animais;` e confirme o nome exato. É exatamente esse tipo de detalhe que a IA pode inventar.
+
+### Exercício 4 — Análise de tendências de visualização na Screen Match
+
+Cenário: o streaming Screen Match tem a tabela `assistidos` com `id_assistido`, `titulo`, `genero`, `data_assistido` e `tempo_assistido_minutos`. O pedido é mostrar os **3 gêneros mais assistidos considerando o tempo total**.
+
+A chave do raciocínio: "mais assistido em tempo" é **soma dos minutos**, não quantidade de registros.
+
+<details>
+<summary>Gabarito comentado (abra só depois de responder)</summary>
+
+```sql
+SELECT genero, SUM(tempo_assistido_minutos) AS tempo_total_minutos
+FROM assistidos
+GROUP BY genero
+ORDER BY tempo_total_minutos DESC
+LIMIT 3;
+```
+
+Contar registros mede quantas vezes algo foi assistido, o que favorece conteúdos curtos; somar por título responde quais títulos, não quais gêneros.
+
+</details>
+
+### Vídeo 5 — Filtros, agregações e joins
+
+#### Objetivo
+
+Combinar as três operações mais usadas no dia a dia: filtrar por período, agregar por grupo e juntar tabelas.
+
+No notebook `03 Filtros, agregações e joins`, em modo SQL:
+
+**Consulta 1 — admissões em um período, com `BETWEEN`:**
+
+```sql
+SELECT COUNT(*) AS total_admissoes
+FROM workspace.default.funcionarios
+WHERE data_ingresso BETWEEN '2020-01-01' AND '2023-12-31';
+```
+
+Resultado esperado: **315 admissões** entre 2020 e 2023. O `BETWEEN` inclui as duas datas das pontas.
+
+**Consulta 2 — média salarial por departamento:**
+
+```sql
+SELECT departamento, AVG(salario) AS salario_medio
+FROM workspace.default.funcionarios
+GROUP BY departamento
+ORDER BY salario_medio DESC;
+```
+
+Resultado esperado: **Operações** com a maior média salarial.
+
+**Consulta 3 — demissões por departamento, com join:**
+
+```sql
+SELECT f.departamento, COUNT(*) AS total_demissoes
+FROM workspace.default.funcionarios f
+INNER JOIN workspace.default.demissoes d
+    ON f.id_funcionario = d.id_funcionario
+WHERE d.data_demissao BETWEEN '2020-01-01' AND '2023-12-31'
+GROUP BY f.departamento
+ORDER BY total_demissoes DESC;
+```
+
+Resultado esperado: **Operações** também no topo das demissões no período, com 15. Os apelidos `f` e `d` identificam de qual tabela vem cada coluna, o que é obrigatório quando as duas tabelas têm colunas com o mesmo nome.
+
+> Antes de qualquer join, confirme com `DESCRIBE` e uma amostra (`LIMIT 5`) se a chave de ligação existe nas duas tabelas e tem o mesmo tipo. Join com chave errada não dá erro, só entrega número errado.
+
+### Exercício 6 — Gerenciamento de inventário na loja Meu Pequeno Grimório
+
+Cenário: a livraria tem a tabela `produtos` com `id_produto`, `nome_produto`, `categoria`, `preco`, `estoque_atual` e `estoque_minimo`. O pedido é listar nome, categoria e estoque atual dos produtos **abaixo do estoque mínimo**.
+
+<details>
+<summary>Gabarito comentado (abra só depois de responder)</summary>
+
+```sql
+SELECT nome_produto, categoria, estoque_atual
+FROM produtos
+WHERE estoque_atual < estoque_minimo;
+```
+
+O filtro compara duas colunas da mesma linha, sem valor fixo. Trocar o sinal lista justamente os produtos saudáveis, o contrário do pedido.
+
+</details>
+
+### Vídeo 7 — Criação e consulta de tabelas simples
+
+#### Objetivo
+
+Salvar o resultado de uma consulta como **tabela permanente**, para reutilizar nas próximas análises sem recalcular tudo.
+
+```sql
+CREATE OR REPLACE TABLE workspace.default.salario_medio_departamento AS
+SELECT departamento, AVG(salario) AS salario_medio
+FROM workspace.default.funcionarios
+GROUP BY departamento;
+```
+
+Como funciona:
+
+- O `SELECT` calcula o resultado normalmente.
+- O `CREATE OR REPLACE TABLE ... AS` grava esse resultado como a tabela `salario_medio_departamento` em `workspace.default`.
+- Se a tabela já existir, o `OR REPLACE` substitui o conteúdo. Sem ele, rodar de novo daria erro de tabela existente.
+- Depois de executar, a nova tabela aparece no **Catalog** e pode ser consultada como qualquer outra: `SELECT * FROM workspace.default.salario_medio_departamento;`
+
+**Resultado esperado:** tabela criada, com Operações liderando o salário médio.
+
+> **Cuidado com o `OR REPLACE`:** ele apaga e recria a tabela. Em ambiente de trabalho, confirme que ninguém depende da versão atual antes de substituir.
+
+### Exercício 8 — Gerenciando custos de serviços no Petpark
+
+Cenário: o pet shop Petpark tem a tabela `servicos_petpark` com `id_servico`, `tipo_servico`, `data_servico`, `preco_servico` e `id_pet`. O pedido é o **custo total por tipo de serviço**, do maior para o menor.
+
+<details>
+<summary>Gabarito comentado (abra só depois de responder)</summary>
+
+```sql
+SELECT tipo_servico, SUM(preco_servico) AS custo_total
+FROM servicos_petpark
+GROUP BY tipo_servico
+ORDER BY custo_total DESC;
+```
+
+Contar serviços mede volume, não custo; agrupar por `id_pet` responde quanto cada pet gastou, não quanto cada serviço fatura.
+
+</details>
+
+### Tarefa 9 — Faça como eu fiz: SQL no Databricks
+
+Prática guiada para repetir o fluxo completo da aula:
+
+1. Crie um notebook e confirme a conexão/warehouse.
+2. Escreva uma consulta simples e execute.
+3. Gere uma consulta mais complexa com o **AI Assistant** e confira tabelas, colunas e lógica antes de executar.
+4. Se der erro, use o **Fix** da IA e compare o antes e o depois, como na lição do turnover.
+5. Abra **Visualization** e escolha um gráfico adequado ao resultado.
+6. Salve o resultado como tabela permanente com `CREATE OR REPLACE TABLE ... AS SELECT ...`.
+7. Confira a nova tabela no **Catalog**.
+
+### Tarefa 10 — Para saber mais: uso de joins em SQL
+
+| Tipo de join | O que mantém |
+|---|---|
+| `INNER JOIN` | Só as linhas que têm correspondência nas duas tabelas |
+| `LEFT JOIN` | Todas as linhas da tabela da esquerda; onde não há correspondência, as colunas da direita vêm `NULL` |
+| `RIGHT JOIN` | O espelho do anterior: todas as linhas da tabela da direita |
+| `FULL OUTER JOIN` | Todas as linhas dos dois lados, com `NULL` onde não há par |
+
+Regras práticas:
+
+- A ligação vai no `ON`, comparando as chaves: `ON f.id_funcionario = d.id_funcionario`.
+- Use apelidos (`f`, `d`) e prefixe as colunas quando houver nomes repetidos.
+- Depois do join, `GROUP BY` agrega e `ORDER BY ... DESC` ordena do maior para o menor.
+- Pergunte-se sempre: quem fica de fora neste join? No exemplo dos animais, `INNER JOIN` exclui quem ainda não foi adotado. Se a pergunta fosse "quais animais nunca foram adotados", o caminho seria `LEFT JOIN` filtrando onde a adoção é `NULL`.
+
+### O que a Aula 04 ensinou
+
+- Spark SQL: mesma linguagem, execução distribuída no cluster.
+- Gerar consultas com a IA como par de programação, conferindo colunas e lógica.
+- Filtrar com `WHERE` e `BETWEEN`, agregar com `COUNT`, `SUM`, `AVG` e `GROUP BY`.
+- Juntar tabelas com `INNER JOIN` e conhecer os outros tipos de join.
+- Calcular diferença de datas com `DATEDIFF`.
+- Salvar resultado como tabela permanente com `CREATE OR REPLACE TABLE ... AS SELECT`.
+- Ordenar rankings com `ORDER BY ... DESC` e recortar com `LIMIT`.
+
+### Checklist da Aula 04
+
+- [ ] Consulta de salário médio executada e ordenada no notebook
+- [ ] Tempo médio de adoção por espécie calculado com join e `DATEDIFF`
+- [ ] Admissões e demissões por período conferidas (315 e Operações com 15)
+- [ ] Tabela `salario_medio_departamento` criada e visível no Catalog
+- [ ] Exercícios 2, 4, 6 e 8 respondidos por conta própria
+
+---
+
 ## Glossário rápido
 
 | Termo | Significado |
@@ -585,6 +851,9 @@ Por isso, a recomendação é sempre revisar os tipos sugeridos na prévia da im
 | **Turnover** | Rotatividade: percentual de funcionários desligados em relação ao total |
 | **DISTINCT** | Remove linhas repetidas do resultado da consulta |
 | **DESCRIBE TABLE** | Mostra as colunas de uma tabela e o tipo de cada uma |
+| **Spark SQL** | SQL do Databricks, executado de forma distribuída no cluster |
+| **JOIN** | Combina linhas de duas tabelas por uma chave em comum |
+| **CTAS** | `CREATE TABLE ... AS SELECT`: cria uma tabela a partir do resultado de uma consulta |
 
 ---
 
