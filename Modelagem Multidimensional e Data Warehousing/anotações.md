@@ -1,4 +1,4 @@
-# Modelagem Multidimensional e Data Warehousing (Alura)
+# Engenharia de Dados: MySQL para Modelagem Multidimensional e Data Warehousing (Alura)
 
 > **Objetivo destas anotações:** ser um guia prático de consulta. Quem ler deve conseguir entender os conceitos e executar os passos mesmo sem ter assistido às aulas.
 
@@ -16,25 +16,21 @@ Para cada aula/tema, siga sempre esta ordem:
 
 > **Regra de ouro:** conceito sem prática vira só leitura. Ao terminar cada aula, execute pelo menos um exemplo com suas próprias mãos e anote o resultado.
 
-> **Sobre as fontes deste documento:** o conteúdo veio das anotações originais do Felipe e dos arquivos `.sql` da pasta deste curso (`BaseDB/`, `Dimensoes do negocio/`, `ETL/`, `Carga do DW/` e `Consultas analíticas/`, arquivos "5573 - Vídeo X.Y"). Os comandos marcados como reais foram executados nesses arquivos; exemplos genéricos estão marcados como exemplo. Onde falta informação, aparece `> ⚠️ Verificar na Alura: ...` em vez de conteúdo inventado.
+> **Sobre as fontes deste documento:** o conteúdo veio das anotações originais do Felipe e dos arquivos `.sql` da pasta deste curso (`BaseDB/`, `Dimensoes do negocio/`, `ETL/`, `Carga do DW/` e `Consultas analíticas/`, arquivos "5573 - Vídeo X.Y"). Os comandos marcados como reais foram executados nesses arquivos; exemplos genéricos estão marcados como exemplo. Os títulos e lacunas foram conferidos no curso oficial da Alura em leitura somente leitura.
 
 ## Progresso do curso
 
-O mapeamento abaixo foi reconstruído a partir da numeração dos vídeos nos arquivos `.sql` e dos temas das anotações. Os títulos são descritivos, baseados no conteúdo — não necessariamente os títulos oficiais das aulas.
+Títulos oficiais das aulas, conferidos no curso. Performance é preparada na Aula 06 (eficiência das consultas) e tratada diretamente na Aula 07 (otimização e particionamento); governança aparece só na Aula 07 — por isso as duas seções finais deste documento fazem parte da Aula 07.
 
-| Aula | Tema | Arquivos de referência | Status |
+| Aula | Título oficial | Arquivos de referência | Status |
 |---|---|---|---|
-| 01 | Fundamentos: OLTP x OLAP, modelagem multidimensional, indicadores e granularidade | — (só anotações) | Anotada |
-| 02 | Estrutura prática do DW: base fonte, dimensões de negócio, dimensão tempo e tabelas de fato | Vídeos 2.1 a 2.4 | Anotada |
-| 03 | ETL e Slowly Changing Dimensions (SCD Tipo 1, 2 e 3) | Vídeos 3.3, 3.5 e 3.6 | Anotada |
-| 04 | Carga do DW: dimensão tempo, fatos e carga completa | Vídeos 4.1 a 4.4 | Anotada |
-| 05 | Consultas analíticas | Vídeos 5.2 a 5.4 | Anotada |
-| 06 | KPIs com CTEs | Vídeos 6.1 a 6.4 | Anotada |
-| 07 | Pareto/Curva ABC e funções de janela (acumulado e rolling) | Vídeos 7.1 e 7.2 | Anotada |
-| — | Otimização de performance no DW | — (só anotações) | Anotada |
-| — | Governança de dados no DW | — (só anotações) | Anotada |
-
-> ⚠️ Verificar na Alura: os títulos oficiais das aulas e a posição exata dos temas de performance e governança na trilha do curso (não há arquivos `.sql` correspondentes na pasta). Também não há arquivos dos vídeos 3.1, 3.2, 3.4 e 5.1 — o conteúdo deles, se existir, não está nestas anotações.
+| 01 | Fundamentos de DW e Modelagem Multidimensional | — (só anotações) | Anotada |
+| 02 | Estrutura Prática do DW do Suprema Bank | Vídeos 2.1 a 2.4 | Anotada |
+| 03 | Processos de ETL e dimensões | Vídeos 3.3, 3.5 e 3.6 | Anotada |
+| 04 | Carga de dimensões e fato | Vídeos 4.1 a 4.4 | Anotada |
+| 05 | Consultas Analíticas no DW | Vídeos 5.2 a 5.4 | Anotada |
+| 06 | Consultas Avançadas e KPIs | Vídeos 6.1 a 6.4 | Anotada |
+| 07 | Análises Avançadas e Otimização (inclui performance e governança) | Vídeos 7.1 e 7.2 | Anotada |
 
 ## O projeto do curso
 
@@ -61,7 +57,7 @@ O mapeamento abaixo foi reconstruído a partir da numeração dos vídeos nos ar
 
 ---
 
-## Aula 01 · Fundamentos: por que o DW é diferente e como pensar multidimensional
+## Aula 01 · Fundamentos de DW e Modelagem Multidimensional
 
 ### Objetivo
 
@@ -159,7 +155,7 @@ Você consegue explicar, sem consultar: por que OLTP e OLAP ficam separados; o q
 
 ---
 
-## Aula 02 · Estrutura prática do DW: base fonte, modelo, dimensões e fatos
+## Aula 02 · Estrutura Prática do DW do Suprema Bank
 
 ### Objetivo
 
@@ -192,7 +188,13 @@ No projeto: a fonte é o schema `suprema_bank_db`, com as tabelas `agencias`, `c
 | `tipos_conta` | `cod_tipo_conta`, `nome` |
 | `transacoes` | `cod_transacao`, `cod_conta`, `tipo`, `descricao`, `valor`, `data_transacao`, `detalhes_json` |
 
-> ⚠️ Verificar na Alura: os comandos exatos de restauração do backup mostrados no vídeo 2.1 (o arquivo da pasta é o dump em si, sem os comandos de importação anotados).
+**Restauração no vídeo 2.1 (MySQL Workbench, sem SQL):**
+
+1. Apague o schema de origem existente (drop), se houver.
+2. Crie o schema `suprema_bank_dw`.
+3. No Workbench: **Server → Data Import → Import from Self-Contained File** e selecione o arquivo da base fonte (vídeo 2.1).
+4. Em **Default Target Schema**, selecione `suprema_bank_dw`.
+5. Clique em **Start Import** e aguarde a conclusão.
 
 #### Passo 2 — Separar os ambientes e criar o banco do DW
 
@@ -584,7 +586,7 @@ Pontos para guardar desta estrutura:
 
 ---
 
-## Aula 03 · ETL e dimensões que mudam com o tempo (SCD)
+## Aula 03 · Processos de ETL e dimensões
 
 ### Objetivo
 
@@ -595,7 +597,7 @@ Entender o processo de ETL e suas camadas, o papel das surrogate keys e do looku
 - Aula 02 concluída: dimensões e fatos criados em `suprema_bank_dw`, fonte em `suprema_bank_db`.
 - Arquivos desta aula: `ETL/5573 - Vídeo 3.3 - Comandos.sql`, `ETL/5573 - Vídeo 3.5 - Comandos.sql` e `ETL/5573 - Vídeo 3.6 - Comandos.sql`.
 
-> ⚠️ Verificar na Alura: o conteúdo dos vídeos 3.1, 3.2 e 3.4 (não há arquivos deles na pasta). A parte conceitual abaixo veio das anotações; a parte prática cobre os vídeos 3.3, 3.5 e 3.6.
+**Vídeos conceituais sem arquivo `.sql`:** o 3.1 introduz o ETL de forma conceitual, com SQL e sem ferramenta de ETL; o 3.2 trata de lookup e surrogate key — a chave natural (ex.: CPF do cliente, código da agência) é trocada pela chave substituta da dimensão, sobrescrevendo os atributos existentes quando aplicável; o 3.4 apresenta os SCD Tipos 1, 2 e 3, contrastando o controle por flag de registro atual com o controle por datas de validade. A parte prática abaixo cobre os vídeos 3.3, 3.5 e 3.6.
 
 ### Passo a passo
 
@@ -973,7 +975,7 @@ Resumo de quem é quem no projeto: **SCD Tipo 2** para cliente, agência e gerê
 
 ---
 
-## Aula 04 · Carga do DW: dimensão tempo, fatos e carga completa
+## Aula 04 · Carga de dimensões e fato
 
 ### Objetivo
 
@@ -1019,7 +1021,7 @@ SELECT MIN(data_completa) AS inicio, MAX(data_completa) AS fim, COUNT(*) AS qtd_
 FROM dim_tempo;
 ```
 
-> ⚠️ Verificar na Alura: o código exato da versão corrigida da `prc_popula_dim_tempo` no vídeo 4.1 (o arquivo registra a alteração e o comportamento Tipo 1, mas confira a implementação completa no próprio `.sql` antes de reutilizar).
+**Implementação corrigida no vídeo 4.1:** a procedure percorre em loop de 2021-01-01 a 2023-12-31 inserindo em `dim_tempo (ano, mes, dia, data_completa, trimestre)` com `ON DUPLICATE KEY UPDATE` dos mesmos campos. Como a chave única é `(ano, mes, dia)`, rodar de novo não duplica nem quebra: é idempotente, no comportamento Tipo 1.
 
 #### Passo 2 — Carga da fato de transações (Vídeo 4.2)
 
@@ -1139,7 +1141,7 @@ SELECT MIN(id_tempo), MAX(id_tempo) FROM fato_transacoes;
 
 ---
 
-## Aula 05 · Consultas analíticas: o DW respondendo perguntas
+## Aula 05 · Consultas Analíticas no DW
 
 ### Objetivo
 
@@ -1148,9 +1150,9 @@ Consultar o modelo estrela com SQL analítico: agrupar por tempo e canal, segmen
 ### Antes de começar
 
 - DW carregado (Aula 04). Sem carga, as consultas retornam vazio.
-- Arquivos: `Consultas analíticas/5573 - Vídeo 5.2 - Comandos.sql` a `5.4`.
+- Arquivos: `Consultas analíticas/5573 - Vídeo 5.2 - Comandos.sql` a `5.4` (o vídeo 5.1 é conceitual, sem arquivo).
 
-> ⚠️ Verificar na Alura: o conteúdo do vídeo 5.1 (não há arquivo dele na pasta).
+**Vídeo 5.1 (conceitual):** consultar o DW é combinar as medidas da tabela de fato com `JOIN` e agrupamento pelas dimensões, agregar e respeitar a granularidade da fato — é esse o padrão de todas as consultas práticas a seguir.
 
 ### Passo a passo
 
@@ -1291,7 +1293,7 @@ Consultas retornando séries mensais, ticket médio por canal, distribuição po
 
 ---
 
-## Aula 06 · KPIs com CTEs: da métrica bruta à leitura de negócio
+## Aula 06 · Consultas Avançadas e KPIs
 
 ### Objetivo
 
@@ -1324,7 +1326,12 @@ Método de trabalho registrado nos arquivos: para cada KPI, executar primeiro a 
 - Compara a geografia do cliente com a da agência para medir desalinhamento.
 - O arquivo traz uma segunda versão com o **join mais assertivo**: obter estado/cidade de cliente e agência levando em consideração o **período de validade** das dimensões Tipo 2 — ou seja, a versão da dimensão vigente no período analisado, não simplesmente a atual. É o mesmo cuidado do lookup da carga (Aula 04), agora na consulta.
 
-> ⚠️ Verificar na Alura: as fórmulas e metas exatas de cada KPI (liquidez, MIX, score de agência, desalinhamento) e a interpretação de negócio esperada — as anotações registram os nomes e a estrutura em CTEs, e o SQL completo está nos arquivos dos vídeos 6.1 a 6.4, que devem ser consultados/executados junto com esta aula.
+**Fórmulas e metas confirmadas no curso:**
+
+- **Liquidez:** `devedores / contas_ativas * 100`, contando contas com `COUNT(DISTINCT pk_conta)`; meta: ficar abaixo de 10%, rumo à inadimplência zero.
+- **MIX:** por agência e tipo, `contas do tipo / contas ativas da agência * 100`, com `DENSE_RANK` para ranquear.
+- **Score de agência:** combina transações com peso 0,6 (`transações * 0.6`) e o valor de crédito. Na leitura do curso não foi encontrado um peso explícito para a parcela de crédito — confira esse coeficiente no SQL do vídeo 6.1 antes de interpretar o score.
+- **Desalinhamento geográfico:** `GROUP BY nome_cidade HAVING COUNT(DISTINCT nome_estado) > 1` — a mesma cidade aparecendo em mais de um estado sinaliza o desalinhamento.
 
 ### Resultado esperado
 
@@ -1344,7 +1351,7 @@ Cada KPI executado CTE a CTE e depois completo, com o número final rastreável 
 
 ---
 
-## Aula 07 · Pareto/Curva ABC e funções de janela
+## Aula 07 · Análises Avançadas e Otimização
 
 ### Objetivo
 
@@ -1380,7 +1387,7 @@ A regra de leitura das janelas, anotada no próprio arquivo:
 
 Ou seja: `ROWS BETWEEN n PRECEDING AND CURRENT ROW` soma a linha atual com as `n` anteriores — janela de `n + 1` meses. E o `PARTITION BY` define onde a janela "recomeça" (por ano, por regional, por tipo de conta).
 
-> ⚠️ Verificar na Alura: os cortes percentuais usados para classificar A/B/C e os resultados esperados de cada consulta — o SQL completo está nos arquivos dos vídeos 7.1 e 7.2.
+**Cortes da Curva ABC confirmados:** classe **A** até 80% do valor acumulado, **B** de 80% a 95% e **C** acima de 95%. No vídeo 7.2, a média móvel de 3 meses usa janela `ROWS`/`RANGE` sobre os meses ordenados.
 
 ### Resultado esperado
 
@@ -1400,9 +1407,9 @@ Curva ABC classificando os itens pela participação acumulada; séries com acum
 
 ---
 
-## Otimização de performance no Data Warehouse
+## Aula 07 (continuação) · Otimização de performance no Data Warehouse
 
-> ⚠️ Verificar na Alura: em que ponto do curso este tema aparece e se houve prática guiada — nas anotações ele consta como conteúdo conceitual, sem arquivo `.sql` correspondente na pasta.
+Tema tratado diretamente na Aula 07, com prática guiada: criar índice nas colunas de filtro/`JOIN`, medir com `EXPLAIN`, criar view, montar tabela resumida com CTAS, particionar com `ALTER TABLE ... PARTITION BY RANGE` por período e comparar a medição antes/depois de cada mudança.
 
 ### Objetivo
 
@@ -1447,9 +1454,9 @@ Diante de uma consulta lenta, você sabe rodar `EXPLAIN`, decidir entre índice,
 
 ---
 
-## Governança de dados no Data Warehouse
+## Aula 07 (continuação) · Governança de dados no Data Warehouse
 
-> ⚠️ Verificar na Alura: em que ponto do curso este tema aparece — nas anotações ele consta como conteúdo conceitual, sem arquivo `.sql` correspondente na pasta.
+Governança aparece só na Aula 07, fechando o curso: depois de modelar, carregar, consultar e otimizar, é o tema que garante confiança no DW.
 
 ### Objetivo
 

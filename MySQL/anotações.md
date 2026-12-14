@@ -1,8 +1,8 @@
-# MySQL para engenharia de dados: consultas, transações, JSON e performance (Alura)
+# Engenharia de Dados: Do SQL ANSI ao Mundo Real com MySQL (Alura)
 
 > **Objetivo destas anotações:** ser um guia prático de consulta. Quem ler deve conseguir entender os conceitos e executar os comandos mesmo sem ter assistido às aulas.
 
-> ⚠️ Verificar na Alura: o nome oficial do curso. Os arquivos de comandos da pasta são numerados como `5572 - Vídeo X.Y`, então a estrutura abaixo segue essa numeração (aula = primeiro número, vídeo = segundo). Não há arquivos dos vídeos 1.x, 3.1, 4.2, 5.3 e 8.1 na pasta — o conteúdo deles, quando aparece, veio só das anotações originais.
+> Os arquivos de comandos da pasta são numerados como `5572 - Vídeo X.Y`, então a estrutura abaixo segue essa numeração (aula = primeiro número, vídeo = segundo). Não há arquivos dos vídeos 1.x, 3.1, 4.2, 5.3 e 8.1 na pasta — o conteúdo deles foi conferido no curso e resumido nos passos correspondentes.
 
 ## Como usar este documento
 
@@ -22,14 +22,14 @@ Para cada aula, siga sempre esta ordem:
 
 | Aula | Tema | Vídeos com comandos na pasta | Status |
 |---|---|---|---|
-| 01 | Fundamentos: história, schemas, tipos e integridade | — (só anotações) | Anotada |
-| 02 | Comandos básicos: leitura e agregação | 2.1 a 2.4 | Anotada |
-| 03 | JOINs | 3.2 a 3.4 | Anotada |
-| 04 | Subconsultas e CTEs | 4.1, 4.3 e 4.4 | Anotada |
-| 05 | DML, transações, concorrência e isolamento | 5.1, 5.2 e 5.4 | Anotada |
-| 06 | Funções de texto, número e data + JSON | 6.1 a 6.4 | Anotada |
-| 07 | Views, Stored Functions, Generated Columns e Strict Mode | 7.1 a 7.4 | Anotada |
-| 08 | Otimizador de consultas, EXPLAIN e performance | 8.2 e 8.3 | Anotada |
+| 01 | Fundamentos do SQL Profissional e Introdução ao MySQL | — (só anotações) | Anotada |
+| 02 | Consultas Fundamentais no MySQL com SupremaBank | 2.1 a 2.4 | Anotada |
+| 03 | Trabalhando com JOINs | 3.2 a 3.4 | Anotada |
+| 04 | Subqueries e CTEs em Análises Financeiras | 4.1, 4.3 e 4.4 | Anotada |
+| 05 | DML, Transações e Integridade | 5.1, 5.2 e 5.4 | Anotada |
+| 06 | Funções Avançadas, Datas, JSON | 6.1 a 6.4 | Anotada |
+| 07 | Recursos Específicos do MySQL | 7.1 a 7.4 | Anotada |
+| 08 | Índices, EXPLAIN e Boas Práticas de Performance (+ Conclusão) | 8.2 e 8.3 | Anotada |
 
 ## O projeto do curso
 
@@ -37,10 +37,10 @@ Para cada aula, siga sempre esta ordem:
 - **Domínio:** banco/financeiro — clientes, agências, contas e transações. É por isso que as anotações insistem tanto em integridade, auditoria e performance: em instituição financeira, erro de dado e consulta lenta são problema operacional, não detalhe.
 - **Tabelas do estudo de caso:** `agencias`, `clientes`, `tipos_conta`, `status_conta`, `contas` e `transacoes` (esta última aparece a partir dos JOINs e ganha a coluna JSON `detalhes_json` na Aula 06).
 - **Relacionamentos centrais:** um cliente tem muitas contas (1:N); uma conta tem muitas transações (1:N); cada conta pertence a uma agência, tem um tipo e um status.
-- **Ambiente local:** a pasta tem um `docker-compose.yml` que sobe o MySQL (`image: mysql:latest`, container `mysql`, porta `3306`, volume `dados-mysql`, banco inicial `alura`). A senha de root fica definida nesse arquivo — não copie a senha para anotações nem para código versionado.
+- **Ambiente padrão do curso:** MySQL Server 8 + MySQL Workbench instalados pelo MySQL Installer no Windows, porta `3306`, serviço `MySQL80`, usuário `root` com `caching_sha2_password`; conexão `localhost` como root e teste com `SELECT VERSION();`. A pasta também tem um `docker-compose.yml` (`image: mysql:latest`, container `mysql`, porta `3306`, volume `dados-mysql`, banco inicial `alura`) como alternativa local dispensável. A senha de root fica definida nesse arquivo — não copie a senha para anotações nem para código versionado.
 - **Arquivos de apoio na pasta:** os `.sql` por vídeo (comandos executados), os dumps de carga (`Dump DB`) e o arquivo `Boas práticas para performance no MySQL.md`, cujo conteúdo foi incorporado à Aula 08 deste documento.
 
-### Como subir o ambiente (a partir do docker-compose da pasta)
+### Como subir o ambiente alternativo (a partir do docker-compose da pasta)
 
 ```bash
 # na pasta MySQL/
@@ -55,7 +55,7 @@ docker exec -it mysql mysql -u root -p
 
 **Resultado esperado:** o prompt `mysql>` aberto e `SHOW DATABASES;` listando os bancos, incluindo `alura`.
 
-> ⚠️ Verificar na Alura: se o curso usa MySQL Workbench, Docker ou outro ambiente como padrão. As anotações originais citam o Workbench para explorar schemas; o `docker-compose.yml` da pasta sugere uso local via Docker. Os comandos SQL são os mesmos nos dois.
+O ambiente padrão do curso é o **MySQL Workbench** conectado ao MySQL Server 8 local; o Docker da pasta é só uma alternativa dispensável para reproduzir os mesmos comandos SQL.
 
 ---
 
@@ -67,10 +67,12 @@ Entender de onde o MySQL veio, como ele organiza os dados (database/schema), qua
 
 ### Antes de começar
 
-- Ambiente MySQL acessível (Docker da pasta ou Workbench conectado).
+- Ambiente MySQL acessível: Workbench conectado ao MySQL Server 8 local (padrão do curso) ou o Docker da pasta.
 - Nenhuma tabela ainda: esta aula é conceitual, a criação das tabelas vem no vídeo 2.1.
 
-### Passo 1 — Conhecer a evolução e o impacto do MySQL
+### Passo 1 — Conhecer a evolução e o impacto do MySQL (vídeos 1.1 a 1.4)
+
+A aula abre com o roteiro e os pré-requisitos (1.1), compara SQL ANSI × dialeto do MySQL (1.2), instala o ambiente (1.3) e fecha com schemas, tipos e integridade — PK, FK, `NOT NULL`, `UNIQUE`, `CHECK` e `ENUM` (1.4), detalhados nos passos abaixo.
 
 - Surgiu nos anos 90 e virou o banco preferido para desenvolvimento web (Linux, Apache, MySQL, PHP — a pilha **LAMP**).
 - Passou pela Sun Microsystems e foi adquirido pela **Oracle**.
@@ -334,9 +336,9 @@ Combinar clientes, contas, agências e transações em relatórios únicos, sabe
 
 - Tabelas da Aula 02 criadas e populadas, incluindo `transacoes` (o dump do vídeo 3.2 traz a carga com transações).
 
-> ⚠️ Verificar na Alura: o conteúdo do vídeo 3.1 (não há arquivo dele na pasta). Pelas anotações, ele provavelmente introduz o conceito de JOIN e os tipos de relação abaixo.
+### Passo 1 — Entender por que JOIN existe (vídeo 3.1)
 
-### Passo 1 — Entender por que JOIN existe
+O vídeo 3.1 apresenta o JOIN como essencial: como os dados são **normalizados** em várias tabelas para não repetir informação, é o JOIN que remonta a visão completa na hora da consulta.
 
 - **O que são:** mecanismos para combinar dados de duas ou mais tabelas.
 - **Importância:** essenciais no mundo corporativo e financeiro para uma visão completa e integrada. Consulta em uma tabela só é insuficiente em sistema relacional complexo.
@@ -493,8 +495,6 @@ Resolver perguntas que exigem cálculo intermediário (acima da média, total po
 - Aulas 02 e 03 dominadas (agregação e JOIN são a base de tudo aqui).
 - Arquivos: `CTEs/5572 - Vídeo 4.1` (subconsultas), `4.3` (CTEs com agregações) e `4.4` (relatórios completos).
 
-> ⚠️ Verificar na Alura: o conteúdo do vídeo 4.2 (sem arquivo na pasta) — provavelmente a introdução conceitual às CTEs, resumida no Passo 2 a partir das anotações.
-
 ### Passo 1 — Subconsultas: consulta dentro da consulta (vídeo 4.1)
 
 Subconsultas (consultas aninhadas) são executadas dentro de outra consulta: produzem um resultado intermediário que a consulta externa usa. São essenciais quando a análise exige etapas de cálculo antes do resultado final.
@@ -549,7 +549,9 @@ O vídeo 4.1 também traz: transações maiores que o valor máximo do mês pass
 **Vantagens:** organização lógica, redução de JOINs em alguns casos, cálculos intermediários claros, modularidade.
 **Desvantagens:** podem ser mais lentas que JOINs em alguns cenários e o excesso prejudica a legibilidade.
 
-### Passo 2 — CTEs: nomear cada etapa com WITH
+### Passo 2 — CTEs: nomear cada etapa com WITH (vídeo 4.2)
+
+No vídeo 4.2, a CTE é introduzida **refatorando uma subquery** do cenário VideoFlowNow: em vez de consultas aninhadas difíceis de ler, cada etapa do cálculo ganha um nome e a consulta vira uma sequência de etapas nomeadas.
 
 A estrutura começa com `WITH`, um nome para a CTE e o `SELECT` entre parênteses. Várias CTEs são separadas por vírgulas, uma CTE pode referenciar as anteriores e o `SELECT` final usa o resultado.
 
@@ -763,8 +765,6 @@ Alterar dados com segurança (`INSERT`, `UPDATE`, `DELETE`), agrupar operações
 - Banco populado das aulas anteriores.
 - Arquivos: `Transacoes-DML/5572 - Vídeo 5.1` (DML), `5.2` (transações) e `5.4` (isolamento, com arquivos separados Aba1/Aba2 para duas sessões).
 
-> ⚠️ Verificar na Alura: o conteúdo do vídeo 5.3 (sem arquivo na pasta) — pelas anotações, é a parte conceitual de concorrência e locks do Passo 4.
-
 ### Passo 1 — DML: manipular dados (vídeo 5.1)
 
 A DML (Data Manipulation Language) altera o conteúdo das tabelas. É uma etapa poderosa e crítica, especialmente em bancos financeiros.
@@ -870,6 +870,8 @@ COMMIT;
 **Quando usar transação:** alterações em múltiplas linhas relacionadas; regras de negócio sensíveis; atualização de saldos/valores financeiros; correção manual de dados; ajustes de auditoria.
 
 **Boas práticas:** revise tudo antes do `COMMIT` (é irreversível); evite transações longas (bloqueiam dados e derrubam performance); confira os `WHERE` dentro da transação; `COMMIT` é decisão consciente, nunca automática.
+
+**Transações compostas e `SAVEPOINT` (vídeo 5.3):** o vídeo aprofunda a transferência como transação composta — várias operações que só fazem sentido juntas — com `START TRANSACTION`, `COMMIT` e `ROLLBACK`. Para desfazer só parte do caminho sem perder a transação inteira, usa-se `SAVEPOINT nome;` como ponto de retorno e `ROLLBACK TO nome;` para voltar até ele (rollback parcial), mantendo o restante para o `COMMIT` final.
 
 ### Passo 3 — Concorrência e locks
 
@@ -1148,7 +1150,7 @@ Encapsular lógica reutilizável dentro do banco: consultas nomeadas (views), re
 - Aulas 03 (JOIN) e 06 (JSON/coluna gerada `origem`, usada pela view) concluídas.
 - Arquivos: `Views-Procedures-GeneratedColumns-StrictMode/5572 - Vídeo 7.1` a `7.4`.
 
-> ⚠️ Verificar na Alura: a pasta se chama "Views-Procedures-...", mas os arquivos e as anotações tratam de **Stored Functions**, não de stored procedures. Confirmar se procedures aparecem em algum vídeo/exercício fora da pasta.
+> Apesar do nome da pasta ("Views-Procedures-..."), o curso **não trabalha stored procedures** — só **Stored Functions** (Passo 2).
 
 ### Passo 1 — Views: consulta armazenada como tabela lógica (vídeo 7.1)
 
@@ -1309,7 +1311,7 @@ GENERATED ALWAYS AS (YEAR(data_transacao)) STORED;
 
 ### Passo 4 — Strict Mode: o que acontece com dado inválido (vídeo 7.4)
 
-> Este passo foi reconstruído a partir do arquivo de comandos do vídeo 7.4 — as anotações originais não tinham seção de strict mode.
+> Vídeo 7.4, "Otimizações e características" — as anotações originais não tinham seção de strict mode, então este passo combina o arquivo de comandos com o conteúdo do vídeo.
 
 O experimento do vídeo: consultar o modo da sessão, tentar inserir transação com `valor = 'ABC'` (texto numa coluna numérica) e observar o comportamento; depois inserir valor válido dentro de transação com `ROLLBACK`, inserir de verdade e conferir com `SHOW TABLE STATUS`.
 
@@ -1328,7 +1330,7 @@ SHOW TABLE STATUS WHERE name = 'transacoes';
 
 Com **strict mode** ligado (padrão no MySQL 8, `STRICT_TRANS_TABLES` no `@@sql_mode`), esse INSERT é **rejeitado com erro** em vez de gravar `0` silenciosamente com um warning. Sem strict mode, o MySQL "ajusta" o dado inválido (trunca, zera) e segue — comportamento perigoso em sistema financeiro, porque o erro vira dado errado gravado.
 
-> ⚠️ Verificar na Alura: a explicação oficial do vídeo 7.4 sobre strict mode (quais modos foram citados, se houve `SET sql_mode` desligando o strict para comparar e a leitura do `SHOW TABLE STATUS` — ex.: `Auto_increment` avançando mesmo após `ROLLBACK`, outro efeito visível no roteiro de comandos).
+No vídeo, o `SELECT @@sql_mode;` mostra a lista padrão do MySQL 8: `ONLY_FULL_GROUP_BY`, `STRICT_TRANS_TABLES`, `NO_ZERO_IN_DATE`, `NO_ZERO_DATE`, `ERROR_FOR_DIVISION_BY_ZERO` e `NO_ENGINE_SUBSTITUTION`. Não há um `SET sql_mode` literal desligando o strict para comparar — a comparação é conceitual: sem strict mode, até uma **data zero** (`0000-00-00`) é aceita e gravada; com strict mode, ela é **rejeitada com erro**. E o `SHOW TABLE STATUS` do roteiro confirma a tabela em **InnoDB** com formato de linha **Dynamic**.
 
 ### Resultado esperado
 
@@ -1364,9 +1366,9 @@ Entender como o MySQL decide **como** executar uma consulta, ler o plano com `EX
 - Arquivos: `Otimizador de consulta/5572 - Vídeo 8.2` (análise) e `5772 - Vídeo 8.3` (criar/remover índices e reanalisar — repare que o nome do arquivo começa com 5772, provável erro de digitação para 5572).
 - Esta aula também incorpora o arquivo `Boas práticas para performance no MySQL.md` da pasta, no Passo 5.
 
-> ⚠️ Verificar na Alura: o conteúdo do vídeo 8.1 (sem arquivo na pasta) — pelas anotações, é a introdução ao otimizador do Passo 1.
+### Passo 1 — O otimizador de consultas (Query Optimizer) (vídeo 8.1)
 
-### Passo 1 — O otimizador de consultas (Query Optimizer)
+O vídeo 8.1 introduz o otimizador já com o `EXPLAIN`: no plano, `type = ALL` denuncia o full table scan, e um `LIKE '%trecho%'` (curinga no início) é o exemplo clássico de filtro que **não usa índice**, mesmo havendo índice na coluna.
 
 O MySQL não executa um `SELECT` imediatamente: primeiro constrói um **plano de execução** — ordem de acesso às tabelas, índices utilizados, como filtros e joins serão aplicados — buscando o caminho mais eficiente.
 
