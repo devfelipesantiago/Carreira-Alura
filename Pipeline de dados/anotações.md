@@ -2,7 +2,7 @@
 
 > **Objetivo destas anotações:** ser um guia prático de consulta. Quem ler deve conseguir entender os conceitos e executar os passos mesmo sem ter assistido às aulas.
 >
-> ⚠️ **Origem deste documento:** esta pasta não tinha anotações escritas. Este guia foi reconstruído a partir do código, dos notebooks e dos dados que já estão no repositório. Por isso ele é organizado **por tema**, não por número de aula — onde a informação do curso não está no código, há uma marcação "Verificar na Alura" em vez de invenção.
+> **Origem deste documento:** esta pasta não tinha anotações escritas. Este guia foi reconstruído a partir do código, dos notebooks e dos dados que já estão no repositório e conferido com os cursos oficiais da Alura: **"Pipeline de dados: combinando Python e orientação a objeto"** (6 aulas: Desenvolvimento do projeto, Extraindo os dados, Transformando os dados, Salvando os dados, Criando funções e Criando classe) e **"Python e APIs: conhecendo a biblioteca Requests"** (5 aulas: Conhecendo a Requests, Extraindo os dados, Transformando os dados, Armazenando os dados e Estruturando o código). A organização continua **por tema**, não por número de aula.
 
 ## Como usar este documento
 
@@ -86,7 +86,7 @@ Pipeline de dados/
 pip install requests pandas
 ```
 
-> ⚠️ Verificar na Alura: qual era o ambiente oficial do curso (venv local, Colab etc.) e as versões usadas de Python, requests e pandas. Nos notebooks, o kernel registrado se chama `.venv`.
+> **Ambiente oficial dos dois cursos:** WSL2 com Ubuntu 22.04, VS Code, Python 3.10.6, ambiente virtual (`python3 -m venv venv`), `requests==2.28.2` e `pandas==2.0.0`. Nos notebooks, o kernel registrado se chama `.venv`, coerente com esse ambiente.
 
 ---
 
@@ -820,7 +820,9 @@ Antes de rodar, três ajustes obrigatórios:
 - `status_code upload do arquivo: 201` para cada CSV (arquivo novo).
 - Repositório `linguagens-repositorios-empresas` criado na conta, com os três CSVs e commits "Adicionando um novo arquivo".
 
-> ⚠️ Verificar na Alura: se essa etapa foi concluída no curso e em qual conta/repositório os arquivos foram parar. No estado atual do repositório, não há evidência de execução bem-sucedida (token placeholder, usuário de exemplo, arquivos de entrada inexistentes). As células finais do notebook (POST/PUT) também são esqueleto: usam variáveis não definidas (`name_repo`, `description`, `username`, `file_name` etc.) e não têm saída registrada.
+> **Como é no curso:** a escrita é ensinada na Aula 04 do curso de Requests (POST em `/user/repos`, CSV codificado em Base64 sem quebra de linha, PUT em `/repos/{username}/{repo}/contents/{arquivo}` com `message` e `content`, sucesso = 201) e estruturada na Aula 05 na classe `ManipulaRepositorios` (`cria_repo`/`add_arquivo`, executada com `python3 manipula_repos.py`); há também aula de requisição DELETE. O repositório `linguagens-repositorios-empresas`, com `linguagens_amzn.csv`, `linguagens_netflix.csv` e `linguagens_spotify.csv`, faz parte do curso de Requests.
+>
+> **Pendência pessoal (a Alura não responde):** se você concluiu essa etapa na sua conta e onde os arquivos foram parar. No estado atual do repositório, não há evidência de execução bem-sucedida (token placeholder, usuário de exemplo, arquivos de entrada inexistentes). As células finais do notebook (POST/PUT) também são esqueleto: usam variáveis não definidas (`name_repo`, `description`, `username`, `file_name` etc.) e não têm saída registrada.
 
 ### Erros comuns
 
@@ -859,15 +861,16 @@ Antes de rodar, três ajustes obrigatórios:
 | **Base64** | Codificação que transforma bytes em texto, usada para enviar arquivo dentro de JSON |
 | **Idempotente** | Pipeline que, reexecutado com a mesma entrada, produz o mesmo resultado sem duplicar |
 
-## Lacunas para confirmar na Alura
+## Conferido com os cursos da Alura
 
-> ⚠️ Verificar na Alura: nome oficial do(s) curso(s) desta pasta, número e título das aulas — aqui a organização é por tema, reconstruída do código.
+- **Cursos e aulas:** "Pipeline de dados: combinando Python e orientação a objeto" (6 aulas) e "Python e APIs: conhecendo a biblioteca Requests" (5 aulas), listadas no início deste documento.
+- **Fusão das empresas:** é conteúdo de aula em vídeo ("Combinando os dados" na Aula 05 e "Unindo os dados" na Aula 06 do curso de OO), não um desafio único de fusão; os desafios são de encapsulamento e refatoração, e o "Faça como eu fiz" pede identificar as etapas do pipeline, transformá-las em funções e utilizar o pipeline (extrair, transformar e salvar).
+- **Netflix/Spotify e repositório final:** fazem parte do curso de Requests — o repositório `linguagens-repositorios-empresas` recebe os três CSVs (`linguagens_amzn.csv`, `linguagens_netflix.csv`, `linguagens_spotify.csv`).
+- **Ambiente oficial:** WSL2/Ubuntu 22.04, VS Code, Python 3.10.6, venv, `requests==2.28.2`, `pandas==2.0.0`. O `requirements.txt` atual continua não reproduzindo esse ambiente (sem pandas, com pacotes de sistema).
 
-> ⚠️ Verificar na Alura: se a fusão das empresas era um desafio ("mercado fev"?) com enunciado próprio e se havia etapas além do rename (conversão de tipos, tratamento de duplicados, análise dos dados combinados).
+## Pendências pessoais
 
-> ⚠️ Verificar na Alura: se os CSVs de Netflix e Spotify foram gerados e se o repositório `linguagens-repositorios-empresas` chegou a ser criado e populado.
-
-> ⚠️ Verificar na Alura: ambiente oficial do curso e versões de Python/requests/pandas; o `requirements.txt` atual não reproduz o ambiente (sem pandas, com pacotes de sistema).
+- Confirmar se você gerou os CSVs de Netflix e Spotify e se criou/populou o repositório `linguagens-repositorios-empresas` na sua conta — isso é histórico da sua execução, não consta no curso nem neste repositório.
 
 ## Modelo para os próximos temas
 

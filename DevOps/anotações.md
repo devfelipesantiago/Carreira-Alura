@@ -2,7 +2,7 @@
 
 > **Objetivo destas anotações:** ser um guia prático de consulta. Quem ler deve conseguir entender os conceitos e executar os passos mesmo sem ter assistido às aulas.
 >
-> **Fontes destas anotações:** o código que já está nesta pasta — `Docker/` (`Dockerfile` + `app.py`) e `GitHub/allbooks-aula-01/` (servidor Node com JSONServer + JWT e o `anotações.md` original do projeto, cujo conteúdo foi preservado e reorganizado aqui). Onde o código não mostra o que a aula cobriu, está marcado com ⚠️ em vez de inventado.
+> **Fontes destas anotações:** o código que já está nesta pasta — `Docker/` (`Dockerfile` + `app.py`) e `GitHub/allbooks-aula-01/` (servidor Node com JSONServer + JWT e o `anotações.md` original do projeto, cujo conteúdo foi preservado e reorganizado aqui) — conferido com os cursos oficiais da Alura **Containers e Docker: empacotamento, isolamento e gestão** e **DevOps: trabalhando com repositórios no GitHub**.
 
 ## Como usar este documento
 
@@ -27,7 +27,7 @@ Para cada tema, siga sempre esta ordem:
 | 03 | Registro, login e JWT | `src/routes/publicRoutes.js`, `src/services/authService.js` | Anotado |
 | 04 | Rotas públicas × protegidas e testes | `src/server.js`, `src/middleware/`, `src/test/` | Anotado |
 
-> ⚠️ Verificar na Alura: nome oficial e numeração das aulas dos cursos de Docker e de GitHub que geraram esta pasta. As anotações estão organizadas por tema, a partir do código, sem inventar numeração de aula.
+> **Cursos oficiais:** Docker — (1) Fundamentos e instalação do Docker; (2) Comandos e Ciclo de Vida; (3) Dockerfile Básico e Instruções; (4) Persistência e Volumes no Docker; (5) Docker Redes e Comunicação. GitHub — (1) Conhecendo os comandos iniciais; (2) Trabalhando com branches; (3) Conflitos, Issues e Pull Requests; (4) Integração contínua com GitHub; (5) Dependabot. As anotações seguem organizadas por tema, a partir do código.
 
 ## O contexto: dois projetos pequenos, dois conceitos grandes
 
@@ -214,7 +214,7 @@ docker ps -a                     # confere containers (parados inclusive)
 - [ ] Testei sobrescrever o CMD: `docker run --rm hello-python -c "print('oi')"`.
 - [ ] Sei explicar imagem × container e ENTRYPOINT × CMD com minhas palavras.
 
-> ⚠️ Verificar na Alura: o que mais o curso de Docker cobriu além deste Dockerfile (volumes, redes, Docker Compose, publicação no Docker Hub). Nesta pasta só há o exemplo mínimo, então nada disso foi anotado aqui.
+> **Além deste Dockerfile, o curso de Docker cobre** comandos e ciclo de vida, instruções do Dockerfile, persistência/volumes e redes/comunicação entre containers. **Docker Compose e Docker Hub não fazem parte** da lista oficial desse curso. Nesta pasta só há o exemplo mínimo, então volumes e redes não têm código anotado aqui.
 
 ---
 
@@ -587,7 +587,7 @@ Traduzindo: aplique o middleware em toda rota que **não** comece com `/public`,
 
 Faz sentido de negócio: vitrine da loja (livros, autores, categorias, lançamentos) é pública para qualquer visitante; pedido é dado do cliente, então exige login.
 
-> ⚠️ Verificar na Alura: como o front-end da AllBooks consumia essas rotas nas aulas seguintes (a pasta só tem a "aula 01", o back-end mockado). O consumo pelo front não está neste código.
+> **Sobre o front-end:** ele não aparece nos cursos de Docker nem de GitHub. A AllBooks entra no curso de GitHub (aula 2) como a aplicação onde são adicionados testes, seguindo nas aulas de branch/testes — o consumo das rotas pelo front não está neste código nem nesses cursos.
 
 ### Passo a passo — testar o porteiro
 
@@ -651,9 +651,11 @@ npm run test:verbose  # mostrando detalhes
 
 Para não confundir "anotado" com "curso inteiro": o material presente é um Dockerfile mínimo e a aula 01 do AllBooks. Ficou de fora, por não estar no código:
 
-> ⚠️ Verificar na Alura: conteúdo dos cursos de Docker além do primeiro container (volumes, redes, Compose, registro de imagens) e do curso de GitHub (branches, pull requests, colaboração) — a pasta `GitHub/` guarda o projeto da aula, mas nenhum comando de Git está anotado nela.
+- **Docker além do primeiro container:** comandos/ciclo de vida, Dockerfile, volumes/persistência e redes/comunicação (aulas 2–5); Compose e Hub não são desse curso.
+- **GitHub:** branches (criar, merge, GitFlow/Trunk Based, tags), conflitos, issues, pull requests e templates, integração contínua com proteção de branch e Dependabot. Comandos da aula de branch: `git branch`, `git checkout -b testes`, `git status`, `git add .`, `git commit -m "Adiciona testes"`, `git push origin testes` e `npm test`.
 
-> ⚠️ Verificar na Alura: aulas seguintes do AllBooks (front-end consumindo esta API, carrinho, finalização de pedido) e se a divergência de caminho do `teste.json` foi corrigida em aula ou ficou como exercício.
+- **AllBooks:** nos cursos de Docker/GitHub ela é a aplicação dos testes (a partir da aula 2 do GitHub); front-end, carrinho e finalização de pedido não estão nesses cursos.
+- **Divergência do `teste.json`:** vem da instrução ambígua do próprio curso — colar a pasta `test` dentro de `src` e o `teste.json` na pasta `data`, sem enunciar um caminho completo único. Por isso o caminho local pode divergir do que o código procura (`src/data/teste.json`).
 
 ## Glossário rápido
 

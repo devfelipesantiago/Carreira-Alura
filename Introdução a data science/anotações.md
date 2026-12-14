@@ -18,7 +18,7 @@ Para cada tema, siga sempre esta ordem:
 
 ## Progresso por tema
 
-Estas anotações foram montadas a partir dos notebooks e do código já existentes nesta pasta, não da grade oficial da plataforma. Por isso a divisão é por **tema**, na ordem em que o conteúdo aparece nos arquivos.
+Estas anotações foram montadas a partir dos notebooks e do código já existentes nesta pasta. Por isso a divisão é por **tema**, na ordem em que o conteúdo aparece nos arquivos; o mapeamento para os cursos oficiais está logo após a tabela.
 
 | Tema | Conteúdo | Fonte nesta pasta | Status |
 |---|---|---|---|
@@ -33,7 +33,11 @@ Estas anotações foram montadas a partir dos notebooks e do código já existen
 | 09 | Lidando com exceções: `try/except/else/finally` e `raise` | idem | Anotado |
 | 10 | Orientação a Objetos: classes, métodos e propriedades | `Fundamentos de python/Orientação a Objetos/` | Anotado |
 
-> ⚠️ Verificar na Alura: os nomes oficiais dos cursos desta pasta e a ordem exata das aulas. Pelos arquivos, há pelo menos dois blocos de Python para Data Science (fundamentos e um bloco de bibliotecas/funções/exceções) mais um bloco de Orientação a Objetos, mas os títulos oficiais não constam nos notebooks.
+**Cursos oficiais e ordem das aulas:**
+
+1. **Python para Dados: primeiros passos** — Temas 01 a 05, nesta ordem: Começando com Python; Manipulando dados no Python; Estruturas condicionais; Estruturas de repetição; Estruturas de dados.
+2. **Python para Dados: trabalhando com funções, estruturas de dados e exceções** — Temas 06 a 09, nesta ordem: Bibliotecas; Funções; Estruturas de dados; Lidando com exceções.
+3. **Python: aplicando a Orientação a Objetos** — curso separado, da área de Back-End, correspondente ao Tema 10. Suas aulas são: Classes; Construtor e instanciando objetos; Property e métodos de classe; Importando classe e composição; Consolidando os conhecimentos.
 
 ## O contexto dos estudos
 
@@ -839,7 +843,7 @@ Evitar que o programa quebre diante de erro previsível (chave inexistente, tipo
 
 **Passo 4 — `finally`.** Roda sempre, com ou sem erro: serve para encerrar/registrar (ex.: avisar que a consulta terminou).
 
-**Passo 5 — Validar tipo dentro da função.** A função `media` passa a conferir se todos os itens são `int`/`float` e lança `TypeError` com `raise` se houver texto na lista; quem chama trata com `try/except TypeError`.
+**Passo 5 — Lançar exceção com `raise`.** Na versão da aula, `media` primeiro calcula `sum(lista) / len(lista)` e só depois confere o tamanho: se houver mais de 4 notas, lança `ValueError`. Como o cálculo vem antes dessa checagem, um item em texto faz a função falhar com `TypeError` antes de chegar ao `raise`. Quem chama trata os dois casos, e o `finally` encerra a consulta.
 
 ### Código
 
@@ -874,29 +878,32 @@ finally:
 ```
 
 ```python
-def media(lista: list = [0]) -> float:
-    """Calcula a média; lança TypeError se houver item não numérico."""
-    if not all(isinstance(item, (int, float)) for item in lista):
-        raise TypeError("A lista deve conter apenas números (int ou float).")
-    return sum(lista) / len(lista)
+def media(lista):
+    calculo = sum(lista) / len(lista)
+    if len(lista) > 4:
+        raise ValueError("A lista não pode possuir mais de 4 notas.")
+    return calculo
 
 try:
     notas = [8.5, 9.0, 7.5, 8.0, "9.5"]     # texto infiltrado na lista
     resultado = media(notas)
+except ValueError as e:
+    print(e)
 except TypeError:
-    print("Não foi possível calcular a média, pois a lista contém "
-          "elementos que não são do tipo float ou int.")
+    print("Não foi possível calcular a média do(a) estudante. "
+          "Só são aceitos valores numéricos!")
 else:
     print(f"Média: {resultado}")
+finally:
+    print("A consulta foi encerrada!")
 ```
-
-> ⚠️ Verificar na Alura: a redação exata da validação com `raise` dentro da função `media` (o notebook mostra os testes com listas de 4, 5 itens e com `"9.5"` em texto, mas a célula da função final não ficou registrada por completo nos arquivos). O código acima reproduz o comportamento testado.
 
 ### Resultado esperado
 
 - Nome inexistente → mensagem "Estudante não matriculado na turma." e o programa continua.
 - Nome válido → notas exibidas pelo `else`; o `finally` imprime nos dois casos.
-- Lista com `"9.5"` em texto → cai no `except TypeError` com a mensagem explicativa, em vez de quebrar no `sum`.
+- Lista numérica com mais de 4 notas → `media` lança `ValueError` com a mensagem de limite de notas.
+- Lista com `"9.5"` em texto → o cálculo inicial gera `TypeError`, tratado pela chamada; nos dois casos, o `finally` encerra a consulta.
 
 ### Erros comuns
 
@@ -1063,7 +1070,7 @@ class Livro:
 - **Código solto executando no import:** `modelos/livro.py` cria livros e imprime na importação, e `Livro.livros` só é definido depois da classe — importar esse módulo dispara os prints. Em código organizado, o uso fica no `app.py`/`main.py`, protegido por `if __name__ == "__main__":`.
 - **Acessar atributo "protegido" de fora** (`avaliacao._nota`): funciona, mas quebra o encapsulamento; o ideal seria uma propriedade em `Avaliacao`.
 
-> ⚠️ Verificar na Alura: de qual curso é o bloco de Orientação a Objetos e se herança/polimorfismo foram vistos — nos arquivos só há classes, composição, propriedades e métodos de classe/estáticos, sem herança.
+Este bloco pertence ao curso separado **Python: aplicando a Orientação a Objetos**, da área de Back-End. O curso cobre classes, construtores, propriedades, métodos de classe, importação e composição; **herança e polimorfismo não são cobertos nele**.
 
 ### Checklist
 

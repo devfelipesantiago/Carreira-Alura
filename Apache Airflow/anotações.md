@@ -2,7 +2,7 @@
 
 > **Objetivo destas anotações:** ser um guia prático de consulta. Quem ler deve conseguir entender os conceitos do Airflow e executar os passos mesmo sem ter assistido às aulas, usando como exemplo real o projeto **Vende+** que já está nesta pasta (`vende-mais-airflow/`).
 >
-> **Fonte destas anotações:** o código e a documentação do próprio projeto (`dags/`, `helpers/`, `scripts/gerar_dados.py`, `docker-compose.yaml`, `docs/contexto/` e `docs/specs/`). Onde o projeto não cobre um assunto do curso, isso está marcado com **⚠️ Verificar na Alura** em vez de inventado.
+> **Fonte destas anotações:** o código e a documentação do próprio projeto (`dags/`, `helpers/`, `scripts/gerar_dados.py`, `docker-compose.yaml`, `docs/contexto/` e `docs/specs/`), conferidos com o curso oficial da Alura.
 
 ## Como usar este documento
 
@@ -31,7 +31,7 @@ Para cada tema, siga sempre esta ordem:
 | 07 | Falhas: retries, callbacks e alerta por e-mail | Anotado |
 | 08 | Organização do projeto, boas práticas e limites do que foi construído | Anotado |
 
-> ⚠️ Verificar na Alura: o nome oficial do curso, a numeração e os títulos exatos das aulas. Este guia é organizado por tema a partir do projeto, sem inventar numeração de aula.
+> **Curso oficial (conferido na Alura):** 6 aulas — 1. Por que orquestrar tarefas?; 2. Preparando o ambiente; 3. Sua primeira DAG; 4. Construindo pipeline de cotação USD-BRL; 5. Tornando DAGs robustas; 6. Boas práticas de desenvolvimento. Este guia segue organizado por tema a partir do projeto.
 
 ## O projeto: Vende+ Data Platform
 
@@ -351,7 +351,7 @@ Interface acessível, duas DAGs visíveis e pausadas, nenhum erro de importaçã
 - **Subir tudo sem rodar o `airflow-init`:** o banco de metadados fica sem tabelas/usuário e os serviços falham ao conectar.
 - **Versionar o `.env`:** ele contém a chave Fernet e credenciais locais. Mantenha fora do Git.
 
-> ⚠️ Verificar na Alura: se o curso usa esta mesma arquitetura completa (Celery + Redis + PostgreSQL) ou um executor mais simples para estudo, e qual versão do Airflow é a do curso — o Compose do projeto declara `apache/airflow:3.2.1`, e imports/providers precisam ser compatíveis com a imagem instalada.
+> **Conferido no curso:** ele usa esta mesma arquitetura completa — Airflow 3 via Docker Compose oficial, `CeleryExecutor`, PostgreSQL como banco de metadados e Redis como broker, com os serviços `api-server`, `scheduler`, `dag-processor`, `worker`, `triggerer` e `flower`. O Compose do projeto declara `apache/airflow:3.2.1`; imports/providers precisam ser compatíveis com a imagem instalada.
 
 ### Checklist
 
@@ -543,7 +543,7 @@ Você consegue abrir qualquer uma das duas DAGs e explicar cada linha: onde a DA
 - **Esquecer o `>>`:** sem dependência explícita (ou passagem de argumento), as tasks são independentes e podem rodar em qualquer ordem/paralelo.
 - **Nome de task repetido na mesma DAG:** cada task precisa de um `task_id` único; no TaskFlow, o nome da função vira o `task_id`.
 
-> ⚠️ Verificar na Alura: operadores clássicos além do `FileSensor` (por exemplo, operadores de SQL, HTTP e Bash), regras de disparo (*trigger rules*) quando uma task anterior falha, e limites/tamanho do XCom na versão do curso — o projeto usa só TaskFlow + sensor.
+> **Conferido no curso:** o foco é TaskFlow (`@dag`/`@task`) com funções Python auxiliares; operadores clássicos (Bash/Python/SQL) não são mostrados em código, e outros sensors (`S3KeySensor`, `HttpSensor`, `SqlSensor`, `HivePartitionSensor`, `ExternalTaskSensor`, `FilesystemSensor`) aparecem só como lista de próximos passos. *Trigger rules* não são cobertas. O XCom é implícito no TaskFlow (o retorno vira argumento da próxima task), com a orientação de não passar DataFrame/objeto grande — prefira o caminho do arquivo; limite numérico não é citado.
 
 ### Checklist
 
@@ -701,7 +701,7 @@ Você lê qualquer cron simples, sabe o efeito de `catchup=False`, diferencia `d
 - **Esquecer o fuso horário:** o cron é interpretado no fuso configurado no Airflow. "7h" no código pode não ser 7h no seu relógio se o ambiente estiver em UTC. Confira a configuração do ambiente antes de estranhar o horário do run.
 - **Usar `datetime.now()` para nomear saída de pipeline diário:** quebra o reprocessamento fiel ao dia, como acontece na cotação. Prefira o `ds`.
 
-> ⚠️ Verificar na Alura: como o curso configura o fuso horário do Airflow, atalhos de agendamento (`@daily`, `@hourly` etc.) e agendamento por timetable personalizado — o projeto usa só cron e `None`.
+> **Conferido no curso:** os agendamentos mostrados são `@daily` (meia-noite), cron `0 7 * * *`, `schedule=None` para execução manual e `catchup=False`. Configuração de fuso horário, `@hourly` e timetables personalizados não são cobertos — o projeto usa só cron e `None`.
 
 ### Checklist
 
@@ -1339,7 +1339,7 @@ Você explica as três camadas de tratamento de falha, lê o callback linha a li
 - **Variable `email_alertas` inexistente:** o callback quebra ao ler o destinatário. Crie a Variable antes de precisar dela (Tema 02).
 - **Investigar pela última task vermelha:** comece pela **primeira** que falhou; as demais geralmente só foram puladas por dependência.
 
-> ⚠️ Verificar na Alura: outros tipos de callback (sucesso, retry, SLA), alertas por outros canais e configuração completa de SMTP/Connections na versão do curso — o projeto implementa só o callback de falha por e-mail.
+> **Conferido no curso:** `on_failure_callback` em `default_args` (lista de funções), `retries=3`, `retry_delay` de 5 minutos, `email_on_failure=True` e `email_on_retry=False`, com SMTP configurado no `airflow.cfg`/variáveis de ambiente e `EmailOperator` citado como alternativa; Slack, Teams, Telegram e PagerDuty são apenas mencionados como outros canais. Callbacks de sucesso/retry/SLA não são detalhados.
 
 ### Checklist
 
@@ -1461,7 +1461,7 @@ Você consegue apresentar o projeto inteiro — problema, desenho, implementaç�
 - **Esconder limitação conhecida:** `count` × pedidos distintos e `bid`/`ask` como abertura/fechamento precisam estar escritos onde o consumidor lê.
 - **Chamar ambiente local de produção:** Compose de estudo, com credenciais padrão, não sustenta essa afirmação.
 
-> ⚠️ Verificar na Alura: tópicos do curso que o projeto não exercita — por exemplo, outros operadores e providers, pools e limites de paralelismo, sensores deferíveis, testes de DAG, deploy/CI e boas práticas de produção. Marque aqui o que a plataforma cobrar além do Vende+.
+> **Conferido no curso:** pools não são cobertos; sensores deferíveis aparecem só pelo serviço `triggerer` e pelo parâmetro `deferrable`, sem prática dedicada; testes são de tasks/funções auxiliares isoladas antes de montar a DAG, com estrutura `dags/`, `plugins/`, `include/`, `tests/` e `utils/`; deploy separa dev/prod e cita ambientes gerenciados (Amazon MWAA, Cloud Composer) versus Docker/Kubernetes, sem pipeline prático de CI/CD.
 
 ### Checklist
 
