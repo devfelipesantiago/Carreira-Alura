@@ -24,7 +24,7 @@ Para cada aula, siga sempre esta ordem:
 | 02 | Explorando o ambiente | Anotada |
 | 03 | Primeira análise de dados | Anotada |
 | 04 | SQL no Databricks | Anotada |
-| 05 | Organização e boas práticas desde o início | Pendente |
+| 05 | Organização e boas práticas desde o início | Anotada |
 
 ## O projeto do curso
 
@@ -827,6 +827,144 @@ Regras práticas:
 - [ ] Admissões e demissões por período conferidas (315 e Operações com 15)
 - [ ] Tabela `salario_medio_departamento` criada e visível no Catalog
 - [ ] Exercícios 2, 4, 6 e 8 respondidos por conta própria
+
+---
+
+## Aula 05 · Organização e boas práticas desde o início
+
+> **Roteiro da aula:** 1) Organização de notebooks e pastas (vídeo) · 2) Padronização de produtos no Gatito Petshop · 3) Boas práticas de nomenclatura e erros comuns (vídeo) · 4) Melhorando a eficiência das consultas de dados de usuários · 5) Documentação básica com apoio de IA (vídeo) · 6) Gerenciamento inteligente de contatos com IA · 7) Faça como eu fiz: organização no Databricks · 8) Para saber mais: adicionando descrições em tabelas · 9) O que aprendemos? · 10) Conclusão (vídeo)
+
+### Vídeo 1 — Organização de notebooks e pastas
+
+#### Objetivo
+
+Estruturar o workspace para qualquer pessoa da equipe encontrar o notebook certo em segundos.
+
+Sem organização, notebooks e consultas ficam soltos, com nomes confusos, e ninguém sabe qual é a versão certa. A estrutura recomendada agrupa por **projeto ou tema**, com subpastas por **etapa do processo**:
+
+```text
+projeto_vendas/
+├── 01_exploracao/
+├── 02_preparacao/
+└── 03_visualizacao/
+```
+
+Também funciona agrupar por área (vendas, marketing, operações), desde que o critério seja um só e todo mundo siga. É a mesma lógica da estrutura que você criou para a Tecnova na Aula 02: pasta do projeto, exploração, consultas, dashboards e arquivos originais separados.
+
+### Exercício 2 — Padronização de produtos no Gatito Petshop
+
+Cenário: a mesma ração aparece cadastrada como "Ração Premium", "Racao premium" e "RAÇÃO PREMIUM". O problema é só o cadastro inconsistente, e a pergunta é qual alternativa resolve com um padrão único.
+
+<details>
+<summary>Gabarito comentado (abra só depois de responder)</summary>
+
+A alternativa esperada é padronizar sempre em **letras maiúsculas e sem acento**. O ponto não é a maiúscula em si: é ter **um padrão único**, porque para o banco "Ração", "Racao" e "RAÇÃO" são três produtos diferentes em qualquer `GROUP BY`. Sem acento e com caixa única, busca, filtro e agrupamento ficam previsíveis. Manter como está ou deixar cada vendedor cadastrar do seu jeito só multiplica o problema. Na prática, se a equipe definir outro padrão consistente e aplicar em tudo, também funciona; o que não funciona é cada um do seu jeito. E quando o dado já entrou bagunçado, a correção na consulta usa funções como `UPPER` e remoção de acentos, mas o ideal é padronizar na origem, na camada Silver.
+
+</details>
+
+### Vídeo 3 — Boas práticas de nomenclatura e erros comuns
+
+Regras para nomear notebooks, tabelas e colunas:
+
+- **Nome descritivo:** diga o que é. `funcionarios` e `salario_medio_departamento` se explicam; `Tabela1` e `dados` não dizem nada.
+- **Um padrão só:** caixa baixa com underline (`vendas_2023`), aplicado em tudo. Misturar `Vendas2023` com `vendas_2023` quebra consulta e confunde a equipe.
+- **Sem espaço e sem acento** em nome de tabela e coluna: espaço obriga a usar crase em toda consulta, e acento gera erro de digitação e de codificação.
+- **Abreviação consistente:** se é `id_funcionario` em uma tabela, não vira `cod_func` em outra. A chave do join precisa ser reconhecível.
+- **Documente o que não é óbvio:** significado de tabela e coluna complexa vai na descrição, não na memória de quem criou.
+
+### Exercício 4 — Melhorando a eficiência das consultas de dados de usuários
+
+Cenário: uma consulta em uma tabela grande de usuários demora muito. A pergunta é qual prática melhora a eficiência.
+
+<details>
+<summary>Gabarito comentado (abra só depois de responder)</summary>
+
+A alternativa correta é **selecionar só as colunas necessárias e filtrar cedo**. `SELECT *` arrasta todas as colunas pela rede e pelo cluster; ordenar a tabela inteira antes de filtrar faz o trabalho mais caro primeiro; e evitar filtro é justamente a causa da lentidão. A ordem mental é: primeiro `WHERE` para reduzir linhas, depois só as colunas que a análise usa, e `ORDER BY`/`LIMIT` no fim, sobre o resultado já pequeno.
+
+</details>
+
+### Vídeo 5 — Documentação básica com apoio de IA
+
+#### Passo a passo
+
+1. Abra o notebook com a consulta SQL que você quer documentar.
+2. Selecione a consulta e acione o ícone de IA.
+3. Peça para explicar/documentar. Dá para pedir versão detalhada ou simplificada, por exemplo para alguém não técnico.
+4. A IA gera um comentário no início da célula explicando o que a consulta faz.
+5. **Revise e ajuste o texto antes de salvar.** Comentário errado é pior que nenhum, porque a próxima pessoa confia nele.
+
+Um bom comentário de célula responde três coisas: o que a consulta calcula, de onde vêm os dados e qual filtro ou regra importante ela aplica.
+
+### Exercício 6 — Gerenciamento inteligente de contatos com IA
+
+Cenário: uma empresa com muitos contatos quer organizar e analisar as interações para melhorar o atendimento. A pergunta é como a IA generativa pode ajudar.
+
+<details>
+<summary>Gabarito comentado (abra só depois de responder)</summary>
+
+A alternativa correta é usar a IA para **resumir conversas, identificar temas frequentes e sugerir próximos passos**. Só armazenar não gera análise; gerar contatos fictícios não resolve nada; e automatizar respostas sem revisão, mesmo com erros, coloca a empresa em risco. O padrão que se repete no curso inteiro: IA acelera, humano revisa.
+
+</details>
+
+### Tarefa 7 — Faça como eu fiz: organização no Databricks
+
+Prática guiada:
+
+1. Crie uma pasta `Análise de Vendas` no workspace.
+2. Dentro dela, crie três notebooks: `extração_dados`, `limpeza_dados` e `análise_vendas`.
+3. Renomeie um notebook antigo para o padrão consistente, por exemplo `vendas_2023` em vez de `Vendas 2023`: sem espaços e em caixa baixa.
+4. Mova os notebooks soltos para as pastas correspondentes, arrastando ou pelo menu de contexto.
+5. Confira se a estrutura ficou clara e fácil de navegar.
+
+> **Ajuste meu sobre os nomes da prática:** a tarefa usa acento em `extração_dados` e `análise_vendas`, mas a própria aula recomenda evitar caracteres especiais. No seu workspace, prefira `extracao_dados`, `limpeza_dados` e `analise_vendas`. Nome de exibição pode ter acento; nome que entra em caminho, código e automação, não.
+
+### Tarefa 8 — Para saber mais: adicionando descrições em tabelas
+
+Documentação de verdade mora junto da tabela, com `COMMENT` na criação:
+
+```sql
+CREATE TABLE vendas (
+  id_venda INT COMMENT 'Identificador único da venda',
+  data_venda DATE COMMENT 'Data em que a venda foi realizada',
+  valor DECIMAL(10,2) COMMENT 'Valor total da venda em reais',
+  id_produto INT COMMENT 'Identificador do produto vendido',
+  id_cliente INT COMMENT 'Identificador do cliente que realizou a compra'
+)
+COMMENT 'Tabela com registros de vendas realizadas pela empresa';
+```
+
+Para uma tabela que já existe, altere a descrição da coluna:
+
+```sql
+ALTER TABLE vendas ALTER COLUMN valor COMMENT 'Valor total da venda em reais';
+```
+
+E confira o resultado:
+
+```sql
+DESCRIBE TABLE vendas;
+```
+
+**Resultado esperado:** o `DESCRIBE` passa a mostrar a descrição de cada coluna ao lado do tipo. Quem abrir o catálogo entende a tabela sem precisar perguntar para quem criou. No seu ambiente, use o endereço completo quando for o caso, por exemplo `workspace.default.vendas`.
+
+### Conclusão do curso
+
+O curso fechou o ciclo da camada **Bronze**: criar a conta, organizar o workspace, importar o CSV, criar a tabela, explorar com SQL e IA, visualizar, calcular os primeiros insights (salário médio e turnover por departamento), salvar tabela permanente e organizar tudo com boas práticas de nome e documentação.
+
+O que vem depois na trilha, conforme apresentado na Aula 01:
+
+- **Camada Silver:** limpeza e padronização dos dados, que é onde problemas como "Ração Premium" em três grafias são corrigidos.
+- **Camada Gold:** dados prontos para relatório e BI.
+- **PySpark:** transformações com código, no próximo treinamento da rota.
+
+### Checklist da Aula 05 e do curso
+
+- [ ] Workspace organizado em pastas por projeto e etapa
+- [ ] Nomes de notebooks, tabelas e colunas em um padrão único, sem espaço e sem acento
+- [ ] Pelo menos uma consulta documentada com comentário revisado
+- [ ] Tabela com `COMMENT` nas colunas, conferida no `DESCRIBE`
+- [ ] Exercícios 2, 4 e 6 respondidos por conta própria
+- [ ] Curso concluído na plataforma e avaliado
 
 ---
 
