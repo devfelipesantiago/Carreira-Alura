@@ -2,7 +2,7 @@
 
 > **Objetivo destas anotações:** ser um guia prático de consulta. Quem ler deve conseguir entender os conceitos e executar os passos mesmo sem ter assistido às aulas.
 
-> ⚠️ Verificar na Alura: o nome oficial do curso, a numeração e os títulos exatos das aulas. As anotações originais estavam organizadas por tema (fundamentos, Ports & Adapters, Redis, MongoDB e Cassandra), então este guia segue essa ordem por tema, sem inventar numeração de aula.
+> **Curso oficial:** Engenharia de Dados: Bancos NoSQL para Engenheiros - MongoDB, Redis e Cassandra. Aulas: 01 Do SQL ao NoSQL; 02 Redis: Fundamentos, Arquitetura e Uso Prático via CLI; 03 Redis + Python: Estratégias de Cache e Integração na Aplicação; 04 MongoDB: Banco de Documentos, JSON e Operações Básicas; 05 MongoDB + Python: Persistindo Eventos e Logs na Aplicação; 06 Cassandra: Modelagem Orientada a Consultas e Escala; 07 Cassandra + Python: Persistindo Métricas em Séries Temporais. As anotações originais estavam organizadas por tema (fundamentos, Ports & Adapters, Redis, MongoDB e Cassandra), então este guia segue essa ordem por tema.
 
 ## Como usar este documento
 
@@ -50,7 +50,7 @@ Para cada tema, siga sempre esta ordem:
 
 ### Fora do escopo destas anotações
 
-> ⚠️ Verificar na Alura: o que o curso cobre além do que está anotado aqui (por exemplo: índices no MongoDB, replicação/cluster em produção, segurança e autenticação, outros tipos de NoSQL como grafos). Nada disso constava nas anotações originais, então não foi inventado neste guia.
+> Confirmado no curso: além do que está anotado aqui, ele cobre modelagem orientada a consultas no Cassandra, pipelines/transações no Redis e um índice composto no MongoDB (`session_id` + `ts`), sem aula dedicada a índices. Há materiais complementares sobre `_id`, `updateMany`, nomenclatura e conexão compartilhada no Redis, collections no Cassandra e registro imutável/append-only. Segurança aparece só no básico do Atlas (usuário/senha e liberação de IP) e em exercícios; replicação é tratada de forma conceitual, com fator 1 no laboratório; bancos de grafos não são cobertos.
 
 ---
 
@@ -238,7 +238,7 @@ Operar o Redis pela linha de comando (Redis CLI) e pelo Python: guardar e recupe
 - Redis rodando e acessível. No código da MiniShop e das demos, ele é acessado em `localhost`, porta `6379` (porta padrão do Redis).
 - Biblioteca Python `redis` instalada para rodar as demos de `redis-python-test-3-1/` (no `requeriments.txt` da MiniShop consta `redis==7.2.0`).
 
-> ⚠️ Verificar na Alura: como o Redis foi subido no curso (Docker, instalação local ou outro caminho) e o comando exato para abrir o Redis CLI no seu ambiente. Nas anotações originais constam os comandos do CLI, mas não o passo de subida do serviço.
+> **Como o Redis foi subido no curso:** no Windows com WSL/Ubuntu — instala-se o pacote do servidor (`sudo apt-get install redis-server`) e sobe-se o serviço com `sudo service redis-server start`. O CLI abre com `redis-cli` (prompt `127.0.0.1:6379>`; teste com `PING`). Não é via Docker.
 
 ### Conceito central: tudo em memória, pensado para velocidade
 
@@ -441,7 +441,7 @@ pipe.execute()                   # aplica tudo de uma vez (EXEC)
 
 **Resultado esperado:** reservando 3 unidades de um estoque inicial de 5 (`demo:stock:SKU-001`, criado com `setnx` só se não existir), a demo imprime reserva realizada, estoque restante `2` e reservado `3`.
 
-> ⚠️ Verificar na Alura: se pipeline/transação (WATCH, MULTI/EXEC) foi conteúdo de aula ou material complementar das demos. Nas anotações originais esse tópico não aparecia — ele foi incluído aqui porque existe no código executado.
+> Confirmado no curso: pipeline/transação (WATCH, MULTI/EXEC) é conteúdo de aula (Aula 03, tarefa 3 — Redis + Python: Listas e Pipelines), não material complementar. O pipeline com `transaction=True` agrupa os comandos em MULTI/EXEC, e `watch`/`unwatch` protegem a leitura, com nova tentativa em erro de concorrência ao reservar estoque.
 
 ### Erros comuns
 
@@ -474,7 +474,7 @@ Guardar eventos da MiniShop como documentos, consultar com filtros (inclusive em
 - Acesso a um MongoDB para praticar. Nas anotações originais, os comandos foram executados num **Playground** (ambiente interativo em JavaScript, com `use("minishop")` para entrar no banco).
 - Para a parte em Python: biblioteca `pymongo` instalada (no `requeriments.txt` da MiniShop consta `pymongo==4.16.0`) e a string de conexão do seu cluster.
 
-> ⚠️ Verificar na Alura: qual ambiente foi usado no curso para o Playground (extensão do VS Code, MongoDB Atlas, Compass ou outro) e como a conexão foi criada. Nas anotações constam os comandos, mas não a configuração do ambiente.
+> **Ambiente do Playground no curso:** extensão MongoDB for VS Code conectada ao MongoDB Atlas. A conexão é criada em **Add Connection > Connect**, colando a connection string do Atlas (obtida após criar usuário/senha e liberar o IP); depois, **Create New Playground**, com `use("minishop")` para entrar no banco e `db.runCommand({ping:1})` para validar a conexão.
 >
 > **Segurança (vale para o código real):** a string de conexão do MongoDB carrega usuário e senha. Nunca cole a sua em anotação, print ou commit público — nos trechos abaixo ela aparece como `<sua-string-de-conexao>`. Se uma credencial já foi exposta em repositório, o certo é trocá-la no provedor.
 
@@ -723,7 +723,7 @@ def main():
 
 > **Onde isso vive na MiniShop:** o adaptador `adapters/event_mongodb.py` implementa o Port `EventStore` gravando cada evento como documento na coleção `events`, com um campo `expire_at` calculado a partir de uma retenção de 7 dias, e lê os últimos eventos com `find(...).sort("ts", DESCENDING).limit(n)` — o mesmo `sort` decrescente do Passo 4.
 >
-> ⚠️ Verificar na Alura: se o curso cria um índice TTL no MongoDB para o `expire_at` apagar os documentos sozinho. No código atual o campo é gravado, mas não há criação de índice TTL visível — sem o índice, o campo sozinho não expira nada.
+> Confirmado no curso: **não** é criado índice TTL para o `expire_at` — o campo sozinho não expira nada. A limpeza é manual, com `delete_many` filtrando `expire_at <= agora` no logout/exclusão de sessão. O índice criado no MongoDB é o composto `session_id` + `ts`.
 
 ### Erros comuns
 
@@ -757,7 +757,7 @@ Entender o modelo Wide-Column, criar keyspace e tabelas com CQL, inserir métric
 - Cassandra rodando e acessível. Nas anotações originais, o acesso foi pelo container Docker: `docker exec -it cassandra-minishop cqlsh`.
 - Para a parte em Python: driver `cassandra-driver` instalado (no `requeriments.txt` da MiniShop consta `cassandra-driver==3.29.3`) e o Cassandra exposto em `127.0.0.1`, porta `9042` (porta padrão do protocolo nativo; no Docker, é a porta mapeada).
 
-> ⚠️ Verificar na Alura: o comando exato usado no curso para subir o Cassandra (imagem, nome do container `cassandra-minishop`, portas mapeadas). Nas anotações consta o `docker exec` para entrar no `cqlsh`, mas não a subida do container.
+> **Como o Cassandra foi subido no curso:** `docker run --name cassandra-minishop -d -p 9042:9042 cassandra:4.1` (imagem `cassandra:4.1`, container `cassandra-minishop`, porta `9042` mapeada). O acesso ao `cqlsh` é com `docker exec -it cassandra-minishop cqlsh`.
 
 ### Conceito central: modelar pela consulta, distribuir pela partição
 
@@ -812,9 +812,9 @@ USE minishop_plataform;
 
 Sobre a replicação deste exemplo: `SimpleStrategy` com `replication_factor: 1` significa uma única cópia de cada dado — configuração simples e didática, adequada para ambiente local de um nó só.
 
-> ⚠️ Verificar na Alura: o nome do keyspace. Nas anotações do `cqlsh` consta `minishop_plataform` (com essa grafia), mas no código Python (`cassandra-python-test-7-1/` e no adaptador da MiniShop) o keyspace usado é `minishop_metrics`. Confira qual dos dois é o oficial do curso e padronize — são keyspaces diferentes, e dado gravado em um não aparece no outro.
+> **Os dois nomes de keyspace existem, em contextos diferentes:** no laboratório manual de CQL (Aula 06) cria-se `minishop_plataform` (com essa grafia); na integração do projeto (Aula 07), o adaptador usa/cria `minishop_metrics` — é esse o nome do projeto integrado. São keyspaces diferentes: dado gravado em um não aparece no outro.
 >
-> ⚠️ Verificar na Alura: se o curso mostra a configuração de replicação para ambiente real (mais nós, fator maior, outra estratégia). Nas anotações só consta a configuração local acima.
+> Confirmado no curso: a configuração de replicação para ambiente real (mais nós, fator maior, outra estratégia) **não** é mostrada. Há a explicação conceitual de distribuição/partição e a criação do keyspace de laboratório com `SimpleStrategy` e `replication_factor: 1`, como acima.
 
 **Resultado esperado:** o segundo `DESCRIBE KEYSPACES;` lista o keyspace recém-criado, e o prompt do `cqlsh` passa a trabalhar dentro dele após o `USE`.
 
@@ -968,7 +968,7 @@ Ver o sistema inteiro funcionando com cada dado no seu banco — e provar, troca
 - Os três serviços acessíveis nos endereços que o código espera: Redis em `localhost:6379`, MongoDB pela string de conexão do adaptador de eventos e Cassandra em `127.0.0.1:9042`.
 - Dependências instaladas a partir do `minishop/requeriments.txt` (entre elas: `redis`, `pymongo` e `cassandra-driver`).
 
-> ⚠️ Verificar na Alura: a ordem oficial em que os adaptadores foram plugados ao longo do curso e se houve uma aula de fechamento/integração. Este tema foi montado a partir do estado final do código em `minishop/`, não de uma anotação de aula.
+> **Ordem oficial de integração no curso:** primeiro o Redis (Aula 03), depois o MongoDB (Aula 05) e por fim o Cassandra (Aula 07) — a integração é incremental, sem uma aula única final plugando tudo de uma vez. O fechamento vem na Aula 07, com as análises dos modelos do Redis, do MongoDB e do Cassandra.
 
 ### Passo a passo
 

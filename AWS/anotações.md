@@ -1,4 +1,4 @@
-# Pipeline de dados na AWS — Data Lake da Alumart (Alura)
+# Engenharia de Dados: Pipeline de Dados Básico na AWS — Data Lake da AluMart (Alura)
 
 > **Objetivo destas anotações:** ser um guia prático de consulta. Quem ler deve conseguir entender os conceitos e executar os passos mesmo sem ter assistido às aulas.
 >
@@ -20,7 +20,7 @@ Para cada tema, siga sempre esta ordem:
 
 > **Regra de ouro:** conceito sem prática vira só leitura. Ao terminar cada tema, execute pelo menos um exemplo com suas próprias mãos e anote o resultado.
 
-> ⚠️ **Verificar na Alura:** as anotações originais não traziam a numeração oficial das aulas nem o nome exato do curso. Por isso este guia é organizado por **tema**, na ordem em que o conteúdo foi anotado, sem inventar numeração. A empresa fictícia aparece como **Lumarte** no início das anotações e como **Alumart** no restante do projeto (bucket, segredo, código) — aqui o nome usado é Alumart, com a divergência registrada no Tema 01.
+> **Curso oficial:** “Engenharia de Dados: Pipeline de Dados Básico na AWS”, em 6 aulas — 01 Setup e Arquitetura; 02 Ingestão para camada bronze; 03 Transformação para Silver; 04 Construindo a Camada Gold; 05 Orquestração do Pipeline com Step Function; 06 Monitoramento e Consolidação do Pipeline. Este guia segue organizado por **tema**, na ordem anotada. A empresa fictícia oficial é **AluMart** (recursos em minúsculas, `alumart`); “Lumarte” era erro da transcrição automática.
 
 ## Progresso do curso
 
@@ -43,7 +43,7 @@ Para cada tema, siga sempre esta ordem:
 
 ## O projeto do curso
 
-- **Empresa fictícia:** Alumart (grafada "Lumarte" nas primeiras anotações), e-commerce com múltiplos canais de entrada.
+- **Empresa fictícia:** AluMart (“Lumarte” nas primeiras anotações era erro de transcrição), e-commerce com múltiplos canais de entrada.
 - **Sistema atual:** ERP genérico, com banco de dados de origem **PostgreSQL** (simulado no Amazon RDS).
 - **Problema:** os dados operacionais estão presos no ERP e nos relatórios manuais — não dá para enxergar faturamento, canal de venda nem ticket médio com confiança e rapidez.
 - **Meta:** construir um pipeline analítico completo na AWS: extrair as tabelas do ERP, preservar os dados brutos, aplicar regras de qualidade e entregar um modelo dimensional (fatos e dimensões) pronto para BI e consultas ad hoc.
@@ -83,7 +83,7 @@ Entender por que o pipeline existe, quais serviços da AWS entram em cada etapa 
 - Conta AWS ativa e acesso ao console.
 - Noção de que **este projeto gera custo real**: a referência anotada no curso é de **8 a 15 dólares**. Verifique sua elegibilidade ao Free Tier (12 meses gratuitos, depende de a conta ser nova ou não utilizada).
 
-### As dores da Alumart
+### As dores da AluMart
 
 - **Faturamento:** não é possível visualizar o faturamento real sem esperar **três dias** (problema de disponibilidade).
 - **Canal de venda:** dificuldade de avaliar qual canal funciona melhor, por causa dos dados desorganizados.
@@ -94,10 +94,10 @@ Entender por que o pipeline existe, quais serviços da AWS entram em cada etapa 
 
 ### Passo a passo — a estratégia de solução
 
-1. **Configuração de ambiente:** provisionar o ambiente na AWS e configurar o Amazon RDS para simular o banco de dados da Alumart.
+1. **Configuração de ambiente:** provisionar o ambiente na AWS e configurar o Amazon RDS para simular o banco de dados da AluMart.
 2. **Ingestão:** construir uma função AWS Lambda para buscar os dados no PostgreSQL e armazená-los no Amazon S3 (Data Lake).
 3. **Governança e qualidade de dados:** aplicar governança na camada Silver e um processo de qualidade (semântica, consistência de tipos).
-   > ⚠️ **Verificar na Alura:** nas anotações originais esta etapa dizia "antes da camada Raw", o que não fecha com o fluxo Bronze → Silver → Gold. Confirmar se a intenção era "antes de sair da camada Raw/Bronze".
+   > **Confirmado no curso:** a governança fica na transição **Bronze → Silver** — a Lambda da Silver consome a Bronze aplicando transformações, governança e qualidade; no diagrama, IAM e Glue Data Catalog ficam entre o S3 Bronze e a Lambda da Silver. Não é antes da Raw/Bronze.
 4. **Camada analítica:** trabalhar na camada Gold, transformando os dados em modelo OLAP (fatos e dimensões) para consumo por ferramentas de visualização.
 5. **Orquestração, monitoramento e consumo:** orquestrar com AWS Step Functions, monitorar com Amazon CloudWatch e consumir via ferramentas de visualização ou consultas ad hoc (ex.: IDE SQL/Athena).
 
@@ -111,7 +111,7 @@ Tudo roda dentro de **uma conta AWS**, em **uma única região** (Ohio, `us-east
 
 | Componente | Serviço | Papel |
 |---|---|---|
-| Base de dados de origem | Amazon RDS (PostgreSQL) | Simulação do ERP da Alumart |
+| Base de dados de origem | Amazon RDS (PostgreSQL) | Simulação do ERP da AluMart |
 | Extração | AWS Lambda (Extract) | Script Python que extrai do RDS para o S3 |
 | Camada Bronze | Amazon S3 | Dados brutos |
 | Camada Silver | AWS Lambda | Transformações, governança e qualidade (dados tratados) |
@@ -132,7 +132,7 @@ Você consegue desenhar o fluxo de cabeça: **RDS → Lambda Extract → S3 Bron
 
 - **Deixar recurso rodando:** RDS ligado e agendamentos ativos continuam cobrando depois da aula. Desative recursos após os testes, desligue as bases de dados, não deixe nada executando automaticamente e exclua os serviços provisionados ao final.
 - **Assumir que é tudo Free Tier:** a elegibilidade depende da conta. Confira antes, não depois da fatura.
-- **Trocar o nome da empresa no meio:** Lumarte × Alumart nas anotações originais. Em nomes de bucket, segredo e tags, use um padrão só — nome divergente vira erro de "recurso não encontrado" depois.
+- **Trocar o nome da empresa no meio:** o oficial é AluMart (“Lumarte” era transcrição errada). Em nomes de bucket, segredo e tags, use um padrão só — nome divergente vira erro de "recurso não encontrado" depois.
 
 ### Checklist
 
@@ -164,7 +164,7 @@ Na AWS, um Data Lake é uma estrutura de **object store** no serviço S3: uma or
 2. Dentro do S3, clique em **"Criar bucket"** (botão verde no canto superior direito).
 3. Configure o bucket:
    - **Propósito:** manter como propósito geral.
-   - **Bucket name:** escolher **"Account Regional Namespace"** e definir um prefixo único (no curso, algo como `Alumart-Datalink-SeuNome`).
+   - **Bucket name:** escolher **"Account Regional Namespace"** e definir um prefixo único (no curso, algo como `AluMart-Datalink-SeuNome`).
    - **Propriedade do objeto:** manter **ACL desabilitado** (recomendado pela AWS para cenários comuns).
    - **Bloqueio de acesso público:** sempre manter **"Bloquear todo o acesso público"** habilitado, para segurança dos dados da empresa. Exceções são extremamente raras.
    - **Versionamento:** útil para evitar exclusão acidental ou sobrescrita, mantendo versões anteriores. Importante ter uma **política de ciclo de vida** para limpar versões antigas e evitar que o bucket fique muito pesado (e caro).
@@ -306,8 +306,7 @@ Função criada na VPC do projeto, respondendo ao evento de teste com `statusCod
 
 - **Esquecer o Deploy antes do Test:** o console testa a última versão publicada, não o que está no editor.
 - **Lambda fora da VPC:** sem VPC/sub-redes corretas, a função não alcança o RDS e a conexão estoura por timeout.
-- **Divergência de runtime:** as anotações do console citam o Python mais recente da época, mas o `template.yaml` fixa `python3.12` e a layer de pandas/pyarrow é compatível com `python3.12`. Mantenha o runtime do template para não quebrar a layer.
-  > ⚠️ **Verificar na Alura:** confirmar qual runtime foi usado na gravação e se há recomendação de atualizar o template.
+- **Divergência de runtime (confirmada no curso):** no console a Lambda de ingestão foi criada com **Python 3.14** (a mais recente disponível na gravação), mas o `template.yaml` do SAM fixa `python3.12` (timeout 300, memória 512) e a layer de pandas/pyarrow é compatível com `python3.12`. Mantenha o runtime do template para não quebrar a layer; atualizar o template exige layer compatível.
 - **Estourar os 15 minutos:** extração que não cabe em 15 min não é caso de Lambda — é sinal de migrar para Glue/EMR.
 
 ### Checklist
@@ -344,8 +343,8 @@ Guardar as credenciais do banco no AWS Secrets Manager (nada de senha no código
 2. No menu lateral, clique em **"Segredos"** e depois em **"Armazenar novo segredo"**.
 3. Selecione **"Credencial do tipo Amazon RDS"**.
 4. Insira o usuário e a senha do banco (valores do seu ambiente — nunca anote a senha em arquivo versionado).
-5. Selecione a base de dados do projeto (ex.: a instância do pipeline Alumart).
-6. **Nome do segredo:** seguir o padrão `AMBIENTE/APLICACAO/RECURSO`. Exemplo do curso: `DEV/Alumart/Database` (ou `dev/alumart/database1` para evitar duplicidade). No deploy final (Tema 06), o nome usado é `dev/alumart/database`.
+5. Selecione a base de dados do projeto (ex.: a instância do pipeline AluMart).
+6. **Nome do segredo:** seguir o padrão `AMBIENTE/APLICACAO/RECURSO`. Exemplo do curso: `DEV/AluMart/Database` (ou `dev/alumart/database1` para evitar duplicidade). No deploy final (Tema 06), o nome usado é `dev/alumart/database`.
 7. **Tags:** adicione para rastreamento. Exemplo: chave `projeto`, valor `datalake-alumart`.
 8. **Rotação:** existe a opção de habilitar a rotação de segredos — **não foi habilitada nesta aula**.
 9. Para conferir, na seção **"Valor do segredo"**, clique em **"Recuperar valor do segredo"** e veja os detalhes: `username`, `password`, `engine`, `host`, `port`, `database`. São exatamente as chaves que o código da Lambda espera (Tema 05).
@@ -451,7 +450,7 @@ import boto3
 ```
 
 **Dependências e empacotamento:** bibliotecas padrão do Python e o `boto3` já vêm instalados no runtime da Lambda. Dependências externas como o `psycopg2` precisam entrar no pacote de deploy — o **AWS SAM** facilita esse empacotamento, garantindo compatibilidade com o ambiente Linux da Lambda. As versões são fixadas no `requirements.txt` para evitar problemas de compatibilidade (no repositório: `psycopg2-binary==2.9.9`).
-> ⚠️ **Verificar na Alura:** as anotações citavam `psycopg2-binary==2.9.10`; o `requirements.txt` do projeto fixa `2.9.9`. Confirmar qual versão foi usada na gravação.
+> **Confirmado no curso:** na aula, o `requirements.txt` fixa `psycopg2-binary==2.9.10`; o `requirements.txt` deste repositório fixa `2.9.9` — divergência registrada, sem impacto esperado entre os patches.
 
 ### Passo a passo — variáveis de ambiente e clientes AWS
 
@@ -1220,16 +1219,18 @@ SELECT
     SUM(s.vl_receita_liquida)
         / NULLIF(COUNT(DISTINCT s.nr_ov), 0) AS ticket_medio_pedido,
     SUM(s.vl_receita_liquida)
+        / NULLIF(COUNT(DISTINCT s.nr_ov), 0) AS ticket_medio_item,
+    SUM(s.vl_receita_liquida)
         - SUM(p.vl_custo * s.qt_item) AS margem_bruta
 FROM gold.fact_sales s
-JOIN gold.dim_products p ON s.product_key = p.product_key
+JOIN gold.dim_product p ON s.product_key = p.product_key
 JOIN gold.dim_date d ON s.date_key = d.date_key
 GROUP BY d.year, d.month,
     p.product_key, p.ds_prod,
     p.cd_categ, p.ds_categ;
 ```
 
-> ⚠️ **Verificar na Alura:** nas anotações originais esta view se chamava `gold.fact_product_performance` (sem o prefixo `vw_`), usava `gold.dim_product` no singular e a coluna `ticket_medio_item` era apenas `NULLIF(COUNT(DISTINCT s.nr_ov), 0)` — ou seja, contagem de pedidos, não ticket médio. Acima, o nome segue a convenção `vw_`, a dimensão segue o nome do código (`dim_products`) e o ticket é receita ÷ pedidos, como na view de canal. Confirmar a versão oficial da aula.
+> **Confirmado no curso:** o nome final oficial é `gold.vw_fact_product_performance` (a forma sem `vw_` aparece antes da padronização), a dimensão é `dim_product` no singular e `ticket_medio_item` é definido como `vl_receita_liquida ÷ qt_pedidos` — mesma fórmula documentada para `ticket_medio_pedido`, como no SQL acima.
 
 ### Código — view de desempenho por canal
 
@@ -1252,13 +1253,13 @@ SELECT
     SUM(s.vl_receita_liquida) / NULLIF(COUNT(DISTINCT s.nr_ov), 0) AS ticket_medio_pedido,
     SUM(s.vl_desc_item) / NULLIF(SUM(s.vl_tot_item), 0)  AS pct_desconto
 FROM gold.fact_sales s
-JOIN gold.dim_channels c ON s.cd_canal = c.cd_canal
+JOIN gold.dim_canal c ON s.cd_canal = c.cd_canal
 JOIN gold.dim_date d ON s.date_key = d.date_key
 GROUP BY d.year, d.month,
     c.cd_canal, c.ds_canal;
 ```
 
-> ⚠️ **Verificar na Alura:** nas anotações, a dimensão de canal aparecia como `gold.dim_canal`; no código da Gold ela é `dim_channels`. Confirmar o nome catalogado no seu ambiente antes de criar a view — `SHOW TABLES IN gold;` resolve em segundos.
+> **Confirmado no curso:** a dimensão de canal oficial é `gold.dim_canal` (português, singular), como nos builders e chaves da Gold. Se o seu ambiente catalogou outro nome, `SHOW TABLES IN gold;` resolve em segundos.
 
 ### Código — explorando as views no Athena
 
@@ -1400,7 +1401,7 @@ Parar de executar cada etapa na mão: orquestrar as Lambdas com AWS Step Functio
 - **Custo:** nível gratuito generoso (cerca de **um milhão de transições de estado gratuitas** — verificar o Free Tier vigente).
 - **Construção do fluxo:** pode ser definido por arquivo **JSON** ou pela **interface visual** (abordagem do curso, para facilitar o primeiro contato). Mesmo usando a interface visual, o JSON é gerado — o que permite **versionamento e CI/CD** do fluxo.
 
-> ⚠️ **Verificar na Alura:** as anotações não detalham os estados da máquina construída em aula (nomes, ordem exata, tratamento de erro/retry, paralelismo das tabelas Gold). O `template.yaml` do projeto também **não** declara a máquina de estados — ou seja, não há orquestração automática completa versionada no repositório. Confirmar o desenho oficial antes de reproduzir.
+> **Desenho oficial confirmado no curso:** são duas máquinas Standard. **Ingestão:** Lambda de extração (Bronze) → StartCrawler da Bronze → Lambda da Silver (com payload de configurações de tabelas), chamando a Gold de forma síncrona. **Gold:** um único estado **Map** (INLINE) sobre a lista de tabelas — primeiro as dimensões (`dim_date`, `dim_customer`, `dim_product`, `dim_canal`, `dim_pagamento`), depois os fatos (`fact_sales`, `fact_inventory`) — invocando a Lambda da Gold por item, com paralelismo pelo Map e sem limite de concorrência explícito. Os estados Task têm **Retry** para exceções do Lambda (ServiceException, AwsLambdaException, SdkClientException, TooManyRequestsException) com `IntervalSeconds: 1`, `MaxAttempts: 3`, `BackoffRate: 2` e `JitterStrategy: FULL`; nenhum Catch foi mostrado. O `template.yaml` do projeto **não** declara as máquinas — não há orquestração completa versionada no repositório.
 
 ### Passo a passo — agendar com o EventBridge Scheduler
 
@@ -1419,7 +1420,7 @@ rate(24 hours)     # a cada 24 horas
 cron(0 0 * * ? *)  # exemplo ilustrativo: todo dia à meia-noite (UTC)
 ```
 
-> ⚠️ **Verificar na Alura:** confirmar a expressão e o fuso usados na aula — agendamento "meia-noite" em UTC não é meia-noite no Brasil, e isso interage com a leitura D−1 da Silver.
+> **Confirmado no curso:** o agendamento é via EventBridge Scheduler com expressão **`rate(24 hours)`** — não é cron de meia-noite; “meia-noite” é o nome do exemplo, com início à meia-noite do dia seguinte. O fuso escolhido não é nomeado na aula, então confira o fuso do seu Scheduler: ele interage com a leitura D−1 da Silver.
 
 ### Resultado esperado
 
@@ -1460,8 +1461,7 @@ O CloudWatch é o serviço da AWS para **gestão centralizada de logs, métricas
 - **Dashboards:** painéis personalizáveis para visualizar métricas e gráficos.
 - **Alarmes:** observam métricas, aplicam regras e disparam alertas/ações (ex.: notificação por e-mail via **SNS**).
 - **AI Operations:** recurso de IA para investigar problemas e antecipar análises.
-- **GNI Observability:** identifica uso e observabilidade de IA generativa.
-  > ⚠️ **Verificar na Alura:** confirmar o nome exato deste recurso na gravação — a grafia "GNI" pode ser transcrição de outro nome da interface.
+- **GenAI observability:** identifica uso e observabilidade de IA generativa. (Nas anotações originais constava “GNI Observability”, erro da transcrição automática — não é nome de recurso.)
 - **Log Management:** central para consultar e analisar logs.
 
 ### Passo a passo — explorar logs
