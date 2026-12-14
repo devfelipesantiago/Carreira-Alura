@@ -1,381 +1,595 @@
-# MySQL
+# MySQL para engenharia de dados: consultas, transações, JSON e performance (Alura)
 
-**Evolução e Impacto do MySQL**
+> **Objetivo destas anotações:** ser um guia prático de consulta. Quem ler deve conseguir entender os conceitos e executar os comandos mesmo sem ter assistido às aulas.
 
-- Surgiu nos anos 90, tornando-se o banco de dados preferido para desenvolvimento web (Linux, Apache, MySQL, PHP - LAMP).
-- Passou pela Sun Microsystems e foi adquirido pela Oracle.
-- O fork MariaDB surgiu por receio de que o MySQL se tornasse proprietário, mas ele permaneceu aberto (versões Community e Enterprise).
+> ⚠️ Verificar na Alura: o nome oficial do curso. Os arquivos de comandos da pasta são numerados como `5572 - Vídeo X.Y`, então a estrutura abaixo segue essa numeração (aula = primeiro número, vídeo = segundo). Não há arquivos dos vídeos 1.x, 3.1, 4.2, 5.3 e 8.1 na pasta — o conteúdo deles, quando aparece, veio só das anotações originais.
+
+## Como usar este documento
+
+Para cada aula, siga sempre esta ordem:
+
+1. **Objetivo** — o que você vai conseguir fazer ao final.
+2. **Antes de começar** — o que precisa estar pronto.
+3. **Passo a passo** — ações na ordem em que devem ser executadas.
+4. **Código** — comandos prontos para copiar e adaptar (os reais dos arquivos `.sql` da pasta, salvo quando marcado como exemplo).
+5. **Resultado esperado** — como confirmar que deu certo.
+6. **Erros comuns** — o que verificar quando algo não funcionar.
+7. **Checklist** — marque somente depois de executar, não apenas de assistir.
+
+> **Regra de ouro:** conceito sem prática vira só leitura. Ao terminar cada aula, execute pelo menos um exemplo com suas próprias mãos e anote o resultado.
+
+## Progresso do curso
+
+| Aula | Tema | Vídeos com comandos na pasta | Status |
+|---|---|---|---|
+| 01 | Fundamentos: história, schemas, tipos e integridade | — (só anotações) | Anotada |
+| 02 | Comandos básicos: leitura e agregação | 2.1 a 2.4 | Anotada |
+| 03 | JOINs | 3.2 a 3.4 | Anotada |
+| 04 | Subconsultas e CTEs | 4.1, 4.3 e 4.4 | Anotada |
+| 05 | DML, transações, concorrência e isolamento | 5.1, 5.2 e 5.4 | Anotada |
+| 06 | Funções de texto, número e data + JSON | 6.1 a 6.4 | Anotada |
+| 07 | Views, Stored Functions, Generated Columns e Strict Mode | 7.1 a 7.4 | Anotada |
+| 08 | Otimizador de consultas, EXPLAIN e performance | 8.2 e 8.3 | Anotada |
+
+## O projeto do curso
+
+- **Empresa fictícia:** SupremaBank (o schema criado nos comandos se chama `suprema_bank`).
+- **Domínio:** banco/financeiro — clientes, agências, contas e transações. É por isso que as anotações insistem tanto em integridade, auditoria e performance: em instituição financeira, erro de dado e consulta lenta são problema operacional, não detalhe.
+- **Tabelas do estudo de caso:** `agencias`, `clientes`, `tipos_conta`, `status_conta`, `contas` e `transacoes` (esta última aparece a partir dos JOINs e ganha a coluna JSON `detalhes_json` na Aula 06).
+- **Relacionamentos centrais:** um cliente tem muitas contas (1:N); uma conta tem muitas transações (1:N); cada conta pertence a uma agência, tem um tipo e um status.
+- **Ambiente local:** a pasta tem um `docker-compose.yml` que sobe o MySQL (`image: mysql:latest`, container `mysql`, porta `3306`, volume `dados-mysql`, banco inicial `alura`). A senha de root fica definida nesse arquivo — não copie a senha para anotações nem para código versionado.
+- **Arquivos de apoio na pasta:** os `.sql` por vídeo (comandos executados), os dumps de carga (`Dump DB`) e o arquivo `Boas práticas para performance no MySQL.md`, cujo conteúdo foi incorporado à Aula 08 deste documento.
+
+### Como subir o ambiente (a partir do docker-compose da pasta)
+
+```bash
+# na pasta MySQL/
+docker compose up -d
+
+# conferir se o container subiu
+docker ps
+
+# entrar no cliente MySQL dentro do container
+docker exec -it mysql mysql -u root -p
+```
+
+**Resultado esperado:** o prompt `mysql>` aberto e `SHOW DATABASES;` listando os bancos, incluindo `alura`.
+
+> ⚠️ Verificar na Alura: se o curso usa MySQL Workbench, Docker ou outro ambiente como padrão. As anotações originais citam o Workbench para explorar schemas; o `docker-compose.yml` da pasta sugere uso local via Docker. Os comandos SQL são os mesmos nos dois.
+
+---
+
+## Aula 01 · Fundamentos: o MySQL, schemas, tipos e integridade
+
+### Objetivo
+
+Entender de onde o MySQL veio, como ele organiza os dados (database/schema), quais tipos usar em cada coluna e como chaves e restrições garantem a integridade do modelo do SupremaBank.
+
+### Antes de começar
+
+- Ambiente MySQL acessível (Docker da pasta ou Workbench conectado).
+- Nenhuma tabela ainda: esta aula é conceitual, a criação das tabelas vem no vídeo 2.1.
+
+### Passo 1 — Conhecer a evolução e o impacto do MySQL
+
+- Surgiu nos anos 90 e virou o banco preferido para desenvolvimento web (Linux, Apache, MySQL, PHP — a pilha **LAMP**).
+- Passou pela Sun Microsystems e foi adquirido pela **Oracle**.
+- O fork **MariaDB** surgiu por receio de que o MySQL se tornasse proprietário, mas ele permaneceu aberto (versões Community e Enterprise).
 - Evoluiu com excelente desempenho, administração mais simples e suporte massivo para a nuvem.
-- Possui uma comunidade gigantesca e é testado em milhões de implementações.
-- Utilizado em sistemas transacionais de alto volume, ETL, APIs, microsserviços e dados semiestruturados (tipo JSON).
-- Funções poderosas de data e tempo para auditorias e rastreamento de eventos.
+- Tem uma comunidade gigantesca e é testado em milhões de implementações.
+- É usado em sistemas transacionais de alto volume, ETL, APIs, microsserviços e dados semiestruturados (tipo JSON).
+- Tem funções poderosas de data e tempo para auditorias e rastreamento de eventos (Aula 06).
 
-**O Padrão SQL ANSI (SQL11)**
+### Passo 2 — Entender o padrão SQL ANSI (SQL11)
 
-- É o ponto de partida e padrão base da linguagem SQL.
+- É o ponto de partida e o padrão base da linguagem SQL.
 - Define o núcleo comum que todas as implementações de bancos de dados devem ter.
-- Padroniza comandos como SELECT, INSERT, UPDATE, DELETE, JOINs básicos e funções essenciais.
+- Padroniza comandos como `SELECT`, `INSERT`, `UPDATE`, `DELETE`, JOINs básicos e funções essenciais.
+- Na prática: o que você aprende aqui (SELECT, JOIN, GROUP BY) transfere para outros bancos; o que é específico do MySQL (ex.: `LIMIT 5, 5`, `JSON_EXTRACT`, `DELIMITER`) precisa ser adaptado ao trocar de banco.
+
+### Passo 3 — Organizar os dados: database = schema
+
+- **Database vs. Schema:** no MySQL, os dois termos são sinônimos e representam um contêiner organizado para armazenar objetos de banco de dados.
+- **Estrutura do schema:** um schema pode conter tabelas, views, procedimentos, funções e permissões.
+- **Organização empresarial:** schemas costumam ser organizados por domínio de negócio (clientes, operações), ambiente (desenvolvimento, produção) ou sistema (aplicativo web, CRM).
+- **Visualização no Workbench:** o MySQL Workbench permite explorar os componentes de um schema — tabelas, colunas, chaves, índices e metadados.
+
+### Passo 4 — Escolher os tipos de dados essenciais
+
+| Grupo | Tipo | Uso |
+|---|---|---|
+| Numérico | `INT` | Números inteiros |
+| Numérico | `BIGINT` | Inteiros grandes |
+| Numérico | `DECIMAL`, `FLOAT`, `DOUBLE` | Números com casas decimais |
+| Texto | `VARCHAR` | Texto de comprimento variável |
+| Texto | `CHAR` | Texto de comprimento fixo |
+| Texto | `TEXT` | Textos longos |
+| Data e tempo | `DATE` | Apenas data |
+| Data e tempo | `DATETIME` | Data e hora |
+| Data e tempo | `TIMESTAMP` | Data e hora com fuso horário |
+| Data e tempo | `YEAR` | Apenas ano |
+| Outros | `JSON` | Dados JSON nativos (MySQL 8+) |
+| Outros | `ENUM`, `SET` | Categorias predefinidas |
+
+> **Atenção ao dinheiro:** as anotações originais diziam "evitar `FLOAT` para dados financeiros, preferindo `DOUBLE` pela precisão". O correto é ir além: para valor financeiro, use **`DECIMAL`** (precisão exata) — é o que o próprio schema do curso faz (`saldo_inicial DECIMAL(15,2)`). `FLOAT` e `DOUBLE` são aproximações binárias e acumulam erro de centavos.
+
+### Passo 5 — Garantir integridade: chaves, restrições e InnoDB
+
+- **Chave primária (Primary Key):** identifica unicamente cada linha da tabela. Fundamental para consultas rápidas, atualizações corretas e manutenção da integridade do modelo.
+- **Chave estrangeira (Foreign Key):** estabelece a conexão e o relacionamento entre tabelas e garante que as relações não se rompam (não existe conta apontando para cliente inexistente).
+- **Regras de integridade referencial:**
+  - `ON DELETE RESTRICT` — impede excluir um registro se houver dependências.
+  - `ON DELETE CASCADE` — exclui os registros relacionados automaticamente.
+  - `ON UPDATE` — controla atualizações em cascata.
+- **Restrições adicionais:**
+  - `NOT NULL` — o campo não pode ter valor nulo.
+  - `UNIQUE` — os valores do campo são únicos na tabela.
+  - `DEFAULT` — define um valor padrão para o campo.
+  - `CHECK` — define condições para os valores do campo (suportado no MySQL 8+).
+- **Motor de armazenamento InnoDB:** crucial para ambientes corporativos e sistemas de missão crítica. Suporta transações, chaves estrangeiras, bloqueio a nível de linha e integridade relacional completa. É o motor padrão e o que sustenta quase tudo neste curso (transações da Aula 05, locks, FKs).
+
+### Resultado esperado
+
+Você consegue explicar, sem consultar: por que database e schema são a mesma coisa no MySQL, qual tipo usar para dinheiro/data/texto, e o que PK, FK, `NOT NULL`, `UNIQUE`, `DEFAULT` e `CHECK` protegem.
+
+### Erros comuns
+
+- Usar `FLOAT`/`DOUBLE` para dinheiro e depois caçar diferença de centavos em relatório.
+- Criar tabela sem chave primária "porque é só teste" e depois não conseguir atualizar/excluir uma linha específica com segurança.
+- Confundir `VARCHAR` com `TEXT` para campos curtos e indexados (documento, número de conta): `VARCHAR` com tamanho definido é o certo.
+- Achar que FK é só "documentação do relacionamento": ela bloqueia inserção/exclusão inválida de verdade.
+
+### Checklist
+
+- [ ] Sei diferenciar os tipos numéricos, de texto, de data e especiais.
+- [ ] Sei o que PK e FK garantem e quando usar `RESTRICT` vs. `CASCADE`.
+- [ ] Sei por que o InnoDB é o motor usado no curso.
+- [ ] Ambiente MySQL subindo e acessível para a Aula 02.
 
 ---
 
-## Organização de Dados no MySQL
+## Aula 02 · Comandos básicos: criar o banco, ler e agregar
 
-- **Database vs. Schema**: No MySQL, ambos os termos são sinônimos e representam um contêiner organizado para armazenar objetos de banco de dados.
-- **Estrutura do Schema**: Um schema pode conter tabelas, views, procedimentos, funções e permissões.
-- **Organização Empresarial**: Schemas são frequentemente organizados por domínio de negócio (clientes, operações), ambiente (desenvolvimento, produção) ou sistema (aplicativo web, CRM).
-- **Visualização no Workbench**: O MySQL Workbench permite explorar os componentes de um schema, como tabelas, colunas, chaves, índices e metadados.
+### Objetivo
 
+Criar o schema `suprema_bank` e suas tabelas, carregar os dados de estudo e responder perguntas simples com `SELECT`, filtros, ordenação, paginação e agregações (`GROUP BY`/`HAVING`).
 
-## Tipos de Dados Essenciais
+### Antes de começar
+
+- MySQL acessível (Aula 01).
+- Arquivos da pasta: `Comandos basicos/5572 - Vídeo 2.1 - Comandos.sql` (criação), `2.2 - Dump DB` (carga), `2.3` (leitura) e `2.4` (agregação).
+
+### Passo 1 — Criar o schema e as tabelas (vídeo 2.1)
 
 ```sql
--- Numéricos:
-int: Números inteiros.
-bigint: Números inteiros grandes.
-decimal, float, double: Números com casas decimais. Evitar float para dados financeiros, preferindo double pela precisão.
+CREATE DATABASE suprema_bank
+    DEFAULT CHARACTER SET utf8mb4
+    DEFAULT COLLATE utf8mb4_general_ci;
 
--- Texto:
-varchar: Texto de comprimento variável.
-char: Texto de comprimento fixo.
-text: Para textos longos.
-Data e Tempo:
-date: Apenas data.
-datetime: Data e hora.
-timestamp: Data e hora com fuso horário.
-year: Apenas ano.
+USE suprema_bank;
 
--- Outros Tipos:
-JSON: Suporte nativo para dados JSON (MySQL 8+)
-enum, set: Tipos especiais para categorias predefinidas.
+CREATE TABLE agencias (
+    id_agencia INT AUTO_INCREMENT PRIMARY KEY,
+    codigo_agencia VARCHAR(10) NOT NULL,
+    nome VARCHAR(100) NOT NULL,
+    cidade VARCHAR(100),
+    estado VARCHAR(2)
+);
+
+CREATE TABLE clientes (
+    id_cliente INT AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(150) NOT NULL,
+    documento VARCHAR(20) NOT NULL UNIQUE,
+    data_nascimento DATE,
+    data_cadastro DATETIME DEFAULT NOW(),
+    status ENUM('ATIVO','INATIVO','BLOQUEADO') DEFAULT 'ATIVO'
+);
+
+CREATE TABLE tipos_conta (
+    id_tipo_conta INT AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(50) NOT NULL
+);
+
+CREATE TABLE status_conta (
+    id_status INT AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(50) NOT NULL
+);
+
+CREATE TABLE contas (
+    id_conta INT AUTO_INCREMENT PRIMARY KEY,
+    id_cliente INT NOT NULL,
+    id_agencia INT NOT NULL,
+    id_tipo_conta INT NOT NULL,
+    id_status INT NOT NULL,
+    numero_conta VARCHAR(20) NOT NULL UNIQUE,
+    saldo_inicial DECIMAL(15,2) DEFAULT 0,
+    data_abertura DATE NOT NULL,
+    FOREIGN KEY (id_cliente) REFERENCES clientes(id_cliente),
+    FOREIGN KEY (id_agencia) REFERENCES agencias(id_agencia),
+    FOREIGN KEY (id_tipo_conta) REFERENCES tipos_conta(id_tipo_conta),
+    FOREIGN KEY (id_status) REFERENCES status_conta(id_status)
+);
 ```
 
-## Integridade dos Dados
+Repare como a Aula 01 aparece aqui: `AUTO_INCREMENT` nas PKs, `UNIQUE` em documento e número da conta, `ENUM` + `DEFAULT` no status, `DECIMAL(15,2)` no saldo e as quatro FKs de `contas`.
 
-- **Chave Primária (Primary Key)**: 
-    - Identifica unicamente cada linha em uma tabela.
-    - Fundamental para consultas rápidas, atualizações corretas e manutenção da integridade do modelo.
-- **Chave Estrangeira (Foreign Key)**:
-    - Estabelece a conexão e o relacionamento entre tabelas.
-    - Garante que as relações não se rompam.
-- **Regras de Integridade Referencial**:
-    - **onDeleteRestrict**: Impede a exclusão de um registro se houver dependências.
-    - **onDeleteCascade**: Exclui registros relacionados automaticamente.
-    - **onUpdate**: Controla atualizações em cascata.
-- **Restrições de Integridade Adicionais**:
-    - **not null**: Garante que um campo não pode ter valor nulo.
-    - **unique**: Garante que os valores em um campo são únicos na tabela.
-    - **default**: Define um valor padrão para um campo.
-    - **check**: Permite definir condições para os valores de um campo (suportado no MySQL 8+).
-- **Motor de Armazenamento InnoDB**
-    - **Importância**: O motor InnoDB é crucial para ambientes corporativos e sistemas de missão crítica.
-    - **Funcionalidades**: Suporta transações, chaves estrangeiras, bloqueio a nível de linha e integridade relacional completa.
+### Passo 2 — Carregar os dados (vídeo 2.2)
 
----
+Execute o dump `Comandos basicos/5572 - Vídeo 2.2 - Dump DB copy.sql` para popular as tabelas. Sem carga, todos os SELECTs seguintes retornam vazio e você não valida nada.
 
-## Comandos de leitura
+**Resultado esperado:** `SELECT COUNT(*) FROM clientes;` retorna maior que zero (idem para `contas` e `agencias`).
+
+### Passo 3 — Ler dados: SELECT, WHERE, ORDER BY, LIMIT (vídeo 2.3)
+
+- `SELECT *` recupera todas as colunas — prático para exploração inicial, mas evite em produção para otimizar o desempenho.
+- `SELECT coluna1, coluna2` seleciona só as colunas de interesse, melhorando a eficiência.
+- `FROM tabela` indica de onde os dados serão extraídos.
+- `WHERE` refina o resultado com condições. Textos e datas vão entre aspas simples; números, direto.
+
+Operadores de filtro usados no curso:
+
+| Operador | Para quê | Exemplo real |
+|---|---|---|
+| `=` | Igualdade exata | `WHERE status = 'ATIVO'` · `WHERE id_tipo_conta = 1` |
+| `!=` | Diferença | `WHERE status != 'ATIVO'` |
+| `>`, `<`, `>=`, `<=` | Maior/menor (datas e valores) | `WHERE data_nascimento > '1990-01-01'` · `WHERE saldo_inicial >= 1000` |
+| `LIKE` | Padrão textual; `%` é curinga para qualquer sequência | `WHERE numero_conta LIKE '10%'` (começa com `10`) |
+| `BETWEEN ... AND ...` | Intervalo inclusivo | `WHERE saldo_inicial BETWEEN 500 AND 2000` |
+| `IN` | Qualquer um dos valores listados | `WHERE id_status IN (1, 3)` |
+
+Ordenação e paginação:
+
+- `ORDER BY nome ASC` — ascendente (padrão se não especificar); para texto, ordem alfabética.
+- `ORDER BY saldo_inicial DESC` — descendente, do maior para o menor.
+- **A ordem dos resultados não é garantida sem `ORDER BY` explícito.**
+- `LIMIT 5` — só as 5 primeiras linhas.
+- `LIMIT 5 OFFSET 5` — pula 5 e pega as próximas 5 (paginação).
+- `LIMIT 5, 5` — sintaxe simplificada do MySQL, equivalente a `OFFSET 5 LIMIT 5`.
+- Ordem das cláusulas: `SELECT`, `FROM`, `WHERE`, `ORDER BY`, `LIMIT`.
 
 ```sql
-SELECT *: Recupera todas as colunas de uma tabela. Embora prático para exploração inicial, evite em produção para otimizar o desempenho.
-SELECT coluna1, coluna2: Seleciona apenas as colunas de interesse, melhorando a eficiência.
-FROM tabela: Indica a tabela de onde os dados serão extraídos.
-Filtragem de Dados com WHERE
-A cláusula WHERE é crucial para refinar os resultados, aplicando condições específicas.
-
--- Comparação de Igualdade (=): Filtra registros onde uma coluna corresponde a um valor exato. Lembre-se de usar aspas simples para textos e datas, e números diretamente.
-Ex: WHERE status = 'ATIVO'
-Ex: WHERE id_tipo_conta = 1
-
--- Comparação de Diferença (!=): Seleciona registros que não correspondem a um valor.
-Ex: WHERE status != 'ATIVO'
-
--- Comparação de Maior/Menor (>, <, >=, <=): Útil para filtrar datas ou valores numéricos.
-Ex: WHERE data_nascimento > '1990-01-01'
-
--- Busca por Padrão (LIKE): Essencial para buscas textuais parciais. O caractere % atua como um curinga para qualquer sequência de caracteres.
-Ex: WHERE numero_conta LIKE '10%' (começa com '10')
-
--- Intervalo (BETWEEN ... AND ...): Filtra valores dentro de um determinado intervalo (inclusivo).
-Ex: WHERE saldo_inicial BETWEEN 500 AND 2000
--- Múltiplos Valores (IN): Seleciona registros onde uma coluna corresponde a qualquer um dos valores listados.
-Ex: WHERE id_status IN (1, 3)
-
--- Ordenação de Resultados com ORDER BY
-A cláusula ORDER BY organiza a saída da consulta de acordo com uma ou mais colunas.
-
--- ASC (Ascendente): Ordena do menor para o maior (padrão se não especificado). Para textos, segue a ordem alfabética.
-Ex: ORDER BY nome ASC
-
--- DESC (Descendente): Ordena do maior para o menor.
-Ex: ORDER BY saldo_inicial DESC
-
-Importante: A ordem dos resultados não é garantida sem o uso explícito de ORDER BY.
-Limitação e Paginação com LIMIT e OFFSET
-Para controlar o número de registros retornados, especialmente em grandes conjuntos de dados.
-
--- LIMIT número: Retorna apenas o número especificado de linhas.
-Ex: LIMIT 5
-
--- LIMIT quantidade OFFSET início: Pula um número de linhas (OFFSET) e então retorna a quantidade de linhas.
-Ex: LIMIT 5 OFFSET 5 (pula 5, pega os próximos 5)
-
--- Sintaxe Simplificada (LIMIT início, quantidade): No MySQL, pode-se usar uma sintaxe mais concisa.
-Ex: LIMIT 5, 5 (equivalente a OFFSET 5 LIMIT 5)
-
--- Combinação de Cláusulas
-É possível e comum combinar todas essas cláusulas para criar consultas poderosas e precisas. A ordem das cláusulas em uma consulta SELECT é geralmente: SELECT, FROM, WHERE, ORDER BY, LIMIT.
-
-Ex: SELECT nome, data_cadastro FROM clientes WHERE status = 'ATIVO' ORDER BY data_cadastro DESC LIMIT 10;
+-- Combinando tudo (vídeo 2.3)
+SELECT nome, data_cadastro
+FROM clientes
+WHERE status = 'ATIVO'
+ORDER BY data_cadastro DESC
+LIMIT 10;
 ```
+
+### Passo 4 — Agregar dados: funções, GROUP BY e HAVING (vídeo 2.4)
+
+Funções de agregação resumem, totalizam e consolidam dados — fundamentais para análises financeiras, relatórios e auditorias:
+
+- `SUM` — soma dos valores de uma coluna.
+- `AVG` — média dos valores.
+- `COUNT` — número de linhas ou de valores não nulos.
+- `MIN` — menor valor.
+- `MAX` — maior valor.
+
+**`GROUP BY`** aplica as agregações a subconjuntos: agrupa linhas com os mesmos valores em uma ou mais colunas e agrega dentro de cada grupo. Ex.: contar contas por cliente, somar saldo por agência. Agrupamento múltiplo separa as colunas por vírgula.
+
+**`HAVING`** filtra **depois** da agregação: o `WHERE` filtra linhas individuais antes de agrupar; o `HAVING` filtra os grupos já formados pelos valores agregados. Ele sempre vem depois do `GROUP BY`. Ex.: agências com soma de saldos acima de um valor; clientes com mais de uma conta.
+
+```sql
+SELECT COUNT(*) AS total_contas FROM contas;
+
+SELECT id_cliente, COUNT(*) AS qtd_contas
+FROM contas
+GROUP BY id_cliente;
+
+SELECT id_agencia, SUM(saldo_inicial) AS total_saldo
+FROM contas
+GROUP BY id_agencia
+HAVING SUM(saldo_inicial) > 10000;
+
+SELECT id_cliente, COUNT(*) AS qtd_contas
+FROM contas
+GROUP BY id_cliente
+HAVING COUNT(*) > 1;
+
+-- Agrupamento múltiplo: saldo médio por tipo de conta em cada agência
+SELECT id_agencia, id_tipo_conta, AVG(saldo_inicial) AS media_saldo
+FROM contas
+GROUP BY id_agencia, id_tipo_conta;
+```
+
+**Ordem de escrita da consulta agregada:** `SELECT` (colunas e agregações) → `FROM` → `WHERE` (filtra linhas, opcional) → `GROUP BY` (agrupa) → `HAVING` (filtra grupos, opcional) → `ORDER BY` (ordena o final). O vídeo 2.4 fecha com os "três passos mentais": filtrar linhas, agrupar, filtrar grupos.
+
+```sql
+SELECT id_agencia, COUNT(*) AS qtd_contas
+FROM contas
+WHERE saldo_inicial > 100
+GROUP BY id_agencia
+HAVING COUNT(*) > 2;
+```
+
+### Resultado esperado
+
+Schema criado, tabelas populadas e você respondendo: quantas contas existem, saldo total/médio/mínimo/máximo, contas por cliente, agências acima de R$ 10.000 em saldo e clientes com mais de uma conta.
+
+### Erros comuns
+
+- Esquecer o `USE suprema_bank;` e criar/consultar tabela no banco errado (`No database selected`).
+- Usar aspas duplas para texto (`WHERE status = "ATIVO"`) — no MySQL, texto é aspas simples.
+- Filtrar agregado no `WHERE` (`WHERE COUNT(*) > 1`) — isso é `HAVING`.
+- Paginar com `LIMIT`/`OFFSET` sem `ORDER BY`: as páginas podem repetir ou pular registros entre execuções.
+- `SELECT *` em tabela grande só para "dar uma olhada" — use `LIMIT`.
+
+### Checklist
+
+- [ ] Schema `suprema_bank` criado e dump carregado.
+- [ ] Sei filtrar com `=`, `!=`, comparações, `LIKE`, `BETWEEN` e `IN`.
+- [ ] Sei ordenar e paginar com `ORDER BY` + `LIMIT`/`OFFSET`.
+- [ ] Sei a diferença entre `WHERE` e `HAVING` e uso as 5 funções de agregação.
 
 ---
 
-## Agregando dados
+## Aula 03 · JOINs: combinando tabelas
 
-As funções de agregação são ferramentas poderosas para resumir, totalizar e consolidar dados, fundamentais para análises financeiras, relatórios e auditorias.
+### Objetivo
 
-- **SUM**: Calcula a soma dos valores em uma coluna.
-- **AVG**: Determina a média dos valores em uma coluna.
-- **COUNT**: Conta o número de linhas ou valores não nulos.
-- **MIN**: Encontra o menor valor em uma coluna.
-- **MAX**: Encontra o maior valor em uma coluna.
+Combinar clientes, contas, agências e transações em relatórios únicos, sabendo quando usar `INNER`, `LEFT`, `RIGHT` e o `FULL JOIN` simulado — inclusive para achar quem **não** tem correspondência (cliente sem conta, conta sem transação).
 
-**Agrupamento de Dados com GROUP BY**
-O `GROUP BY` é crucial para aplicar funções de agregação a subconjuntos de dados. Ele permite agrupar linhas que têm os mesmos valores em uma ou mais colunas, e então as funções de agregação operam dentro de cada um desses grupos.
+### Antes de começar
 
-- Exemplo: Contar o número de contas por cliente ou somar o saldo por agência.
-- Agrupamento Múltiplo: É possível agrupar por várias colunas, separando-as por vírgula no GROUP BY.
+- Tabelas da Aula 02 criadas e populadas, incluindo `transacoes` (o dump do vídeo 3.2 traz a carga com transações).
 
-**Filtrando Dados Agregados com HAVING**
-O `HAVING` é utilizado para filtrar os resultados após a aplicação das funções de agregação e do GROUP BY. Diferente do WHERE, que filtra linhas individuais antes da agregação, o HAVING filtra os grupos já formados com base nos valores agregados.
+> ⚠️ Verificar na Alura: o conteúdo do vídeo 3.1 (não há arquivo dele na pasta). Pelas anotações, ele provavelmente introduz o conceito de JOIN e os tipos de relação abaixo.
 
-- **Sintaxe**: O HAVING sempre vem depois do GROUP BY na consulta.
-- **Exemplo**: Selecionar agências cuja soma total de saldos seja maior que um determinado valor, ou clientes com mais de uma conta.
+### Passo 1 — Entender por que JOIN existe
 
-**Ordem de Execução e Estrutura da Consulta**
-Ao construir consultas com agregação e agrupamento, a ordem das cláusulas é importante:
+- **O que são:** mecanismos para combinar dados de duas ou mais tabelas.
+- **Importância:** essenciais no mundo corporativo e financeiro para uma visão completa e integrada. Consulta em uma tabela só é insuficiente em sistema relacional complexo.
+- **Contexto:** conectar entidades como clientes, contas e transações para gerar relatórios e análises significativas.
 
-- **SELECT**: Define as colunas a serem exibidas (incluindo as funções de agregação).
-- **FROM**: Especifica a tabela de origem.
-- **WHERE**: Filtra linhas individuais (opcional, antes do agrupamento).
-- **GROUP** BY: Agrupa as linhas.
-- **HAVING**: Filtra os grupos (opcional, após o agrupamento).
-- **ORDER BY**: Ordena os resultados finais.
+**Tipos de relação:**
 
-___
+- **Um para um (1:1):** rara; estende atributos de uma entidade em tabela separada.
+- **Um para N (1:N):** a mais comum. Um cliente tem muitas contas; uma conta tem muitas transações.
+- **N para M (N:M):** usa tabela intermediária. Um cliente pode ter vários produtos financeiros e um produto pode ser de vários clientes.
 
-## JOINS
+**O que os JOINs resolvem no dia a dia:** integração de dados (transformam dados desconectados em informação coesa), relatórios complexos (nome do cliente + saldo, transações com tipo e descrição) e análises (comportamento financeiro, KPIs, investigação de fraude).
 
-- **O que são JOINS**: Mecanismos poderosos no SQL para combinar dados de duas ou mais tabelas.
-- **Importância**: Essenciais no mundo corporativo e financeiro para obter uma visão completa e integrada dos dados. Consultas em uma única tabela são insuficientes para sistemas relacionais complexos.
-- **Contexto**: Permitem conectar informações de diferentes entidades, como clientes, contas e transações, para gerar relatórios e análises significativas.
+### Passo 2 — INNER JOIN: só quem tem correspondência (vídeo 3.2)
 
-**Tipos de Relações**
-
-- **Um para Um (1:1)**: Rara, usada para estender atributos de uma entidade em tabelas separadas.
-- **Um para N (1:N)**: A mais comum. Ex: um cliente tem muitas contas; uma conta tem muitas transações.
-- **N para M (N:M)**: Geralmente envolve tabelas intermediárias para conectar duas entidades. Ex: um cliente pode ter vários produtos financeiros, e um produto pode ser de vários clientes.
-
-**O que os JOINS resolvem no dia a dia**
-
-- **Integração de Dados**: Transformam dados desconectados em informações úteis e coesas.
-- **Relatórios Complexos**: Permitem criar relatórios detalhados (ex: nome do cliente e saldo, transações com tipo e descrição).
-- **Análises**: Fundamentais para análises de comportamento financeiro, KPIs e investigações de fraude.
-
-### INNER JOIN
-
-O INNER JOIN é a operação mais comum para combinar dados de múltiplas tabelas em SQL. Ele atua como uma interseção, retornando apenas os registros que possuem correspondência em todas as tabelas envolvidas na junção. Isso garante que apenas dados **válidos, consistentes e íntegros** sejam exibidos, eliminando registros "órfãos" ou inconsistentes.
-
-A sintaxe básica do INNER JOIN é:
+O `INNER JOIN` é a operação mais comum: funciona como interseção e retorna apenas registros com correspondência em todas as tabelas da junção — só dados válidos e consistentes, sem registros "órfãos".
 
 ```sql
 SELECT
-    t1.coluna1,
-    t2.coluna2
-FROM tabela1 t1
-INNER JOIN tabela2 t2 ON t1.id = t2.id_tabela1;
+    clientes.id_cliente,
+    clientes.nome,
+    contas.id_conta,
+    contas.numero_conta,
+    contas.data_abertura
+FROM clientes
+INNER JOIN contas
+       ON clientes.id_cliente = contas.id_cliente;
 ```
 
-- **Filtros (WHERE)**: Podem ser aplicados sobre o resultado de um JOIN para refinar os dados. Exemplo: WHERE transacoes.valor > 50.
-- **Agregações (SUM, GROUP BY)**: Permitem calcular totais ou outras métricas sobre os dados unidos. Exemplo: SUM(transacoes.valor) GROUP BY clientes.nome para ver o total movimentado por cliente.
+Sobre o resultado do JOIN você ainda aplica:
 
-**Boas Práticas**
+- **Filtros (`WHERE`):** ex. `WHERE transacoes.valor > 50` (transações acima de determinado valor; no arquivo do vídeo o comentário diz "acima de 500", mas o código filtra `> 50` — vale o código).
+- **Agregações (`SUM`, `GROUP BY`):** ex. `SUM(transacoes.valor) GROUP BY clientes.nome` para o total movimentado por cliente.
 
-- **Identificar PKs e FKs**: Essencial para visualizar como as tabelas se conectam.
-- **Usar ALIAS**: Abrevia nomes de tabelas (c.nome em vez de clientes.nome) para consultas mais curtas e legíveis.
-- **Aplicar Filtros Após o JOIN**: Garante que a lógica do JOIN não seja comprometida.
-- **Verificar o Número de Linhas**: O resultado de um INNER JOIN geralmente tem menos linhas do que as tabelas individuais, pois elimina registros sem correspondência.
+**Boas práticas:**
 
-### OUTHER JOIN
-Os principais outer joins são:
+- Identifique PKs e FKs antes: é assim que você enxerga como as tabelas se conectam.
+- Use **alias** (`c.nome` em vez de `clientes.nome`) para consultas mais curtas e legíveis.
+- Aplique filtros depois do JOIN, sem comprometer a lógica da junção.
+- Confira o número de linhas: o `INNER JOIN` geralmente retorna menos linhas que as tabelas individuais, pois elimina quem não tem correspondência.
 
-- **LEFT JOIN**: Preserva todos os registros da tabela à esquerda (a primeira tabela mencionada após o FROM) e traz os correspondentes da tabela à direita. Se não houver correspondência na tabela da direita, os campos dessa tabela aparecerão como NULL. É útil para encontrar, por exemplo, clientes que não têm contas.
+### Passo 3 — OUTER JOINs: preservando quem não tem correspondência (vídeo 3.3)
 
-- **RIGHT JOIN**: É o inverso do left join. Preserva todos os registros da tabela à direita e traz os correspondentes da tabela à esquerda. Se não houver correspondência na tabela da esquerda, os campos dessa tabela aparecerão como NULL. Na prática, é comum transformar um right join em um left join invertendo a ordem das tabelas.
+- **LEFT JOIN:** preserva todos os registros da tabela à esquerda (a do `FROM`) e traz os correspondentes da direita; sem correspondência, os campos da direita vêm `NULL`. Útil para achar clientes que não têm contas.
+- **RIGHT JOIN:** o inverso — preserva todos os da direita. Na prática, costuma-se transformar em `LEFT JOIN` invertendo a ordem das tabelas.
+- **FULL JOIN:** preserva todos os registros de ambas as tabelas, com `NULL` onde não há correspondência. **O MySQL não implementa `FULL JOIN` diretamente** — simula-se combinando `LEFT JOIN` e `RIGHT JOIN` com `UNION`.
 
-- **FULL JOIN**: Preserva todos os registros de ambas as tabelas, trazendo correspondências quando existem e NULL para os registros que não têm correspondência em uma das tabelas. No MySQL, o full join não é implementado diretamente, mas pode ser simulado combinando um left join e um right join com a cláusula UNION.
+```sql
+-- Clientes SEM conta (padrão clássico: LEFT JOIN + IS NULL)
+SELECT DISTINCT
+    clientes.id_cliente,
+    clientes.nome,
+    numero_conta
+FROM clientes
+LEFT JOIN contas
+       ON clientes.id_cliente = contas.id_cliente
+WHERE contas.id_cliente IS NULL;
 
-**Processo Mental para Consultas Grandes**:
+-- Tipos de conta nunca utilizados
+SELECT tipos_conta.nome
+FROM tipos_conta
+LEFT JOIN contas ON tipos_conta.id_tipo_conta = contas.id_tipo_conta
+WHERE contas.id_conta IS NULL;
 
-- **Tabela Principal**: Escolha a tabela mais importante como ponto de partida.
-- **Tabelas Relacionadas Diretamente**: Conecte as tabelas que possuem relação direta com a principal.
-- **Tabelas Dependentes**: Adicione as tabelas que dependem das já conectadas.
-- **Tabelas Auxiliares**: Inclua tabelas adicionais se necessário.
-- **Filtros, Ordenações e Agrupamentos**: Aplique-os no final para refinar os resultados.
+-- Contas abertas sem depósitos/transações
+SELECT contas.numero_conta
+FROM contas
+LEFT JOIN transacoes
+       ON contas.id_conta = transacoes.id_conta
+WHERE transacoes.valor IS NULL;
 
-## Subconsultas
-Subconsultas, ou consultas aninhadas, são consultas SQL executadas dentro de outra consulta. Elas permitem realizar cálculos e obter resultados intermediários que são então utilizados pela consulta externa. São essenciais para análises complexas, especialmente em cenários que exigem etapas de cálculo antes do resultado final.
+-- Simulando o FULL JOIN
+SELECT *
+FROM clientes
+LEFT JOIN contas ON clientes.id_cliente = contas.id_cliente
+UNION
+SELECT *
+FROM clientes
+RIGHT JOIN contas ON clientes.id_cliente = contas.id_cliente;
+```
 
-**Tipos de Resultados de Subconsultas**
+**Processo mental para consultas grandes:**
 
-Uma subconsulta pode produzir:
+1. **Tabela principal:** a mais importante é o ponto de partida.
+2. **Tabelas relacionadas diretamente:** conecte as que têm relação direta com a principal.
+3. **Tabelas dependentes:** adicione as que dependem das já conectadas.
+4. **Tabelas auxiliares:** inclua adicionais se necessário.
+5. **Filtros, ordenações e agrupamentos:** por último, para refinar.
 
-- Um único valor.
-- Uma lista de valores.
-- Uma tabela intermediária.
+### Passo 4 — JOINs múltiplos e relatórios completos (vídeo 3.4)
 
-Subconsultas são ideais para resolver problemas como:
+```sql
+-- Relatório completo: cliente + conta + agência (com alias)
+SELECT
+    c.nome AS cliente,
+    ct.numero_conta,
+    ag.nome AS agencia,
+    ag.cidade,
+    ag.estado
+FROM clientes c
+INNER JOIN contas ct ON c.id_cliente = ct.id_cliente
+INNER JOIN agencias ag ON ct.id_agencia = ag.id_agencia;
 
-- Encontrar a primeira transação de cada conta.
+-- Clientes com contas, mesmo sem transações (INNER + LEFT)
+SELECT c.nome, ct.numero_conta, t.id_transacao, t.valor
+FROM clientes c
+INNER JOIN contas ct ON c.id_cliente = ct.id_cliente
+LEFT JOIN transacoes t ON ct.id_conta = t.id_conta
+ORDER BY c.nome;
+
+-- Volume total movimentado por cliente (quem não movimentou aparece com 0/NULL)
+SELECT
+    c.nome AS cliente,
+    COUNT(t.id_transacao) AS qtd_transacoes,
+    SUM(t.valor) AS total_movimentado
+FROM clientes c
+INNER JOIN contas ct ON c.id_cliente = ct.id_cliente
+LEFT JOIN transacoes t ON ct.id_conta = t.id_conta
+GROUP BY c.nome
+ORDER BY total_movimentado DESC;
+```
+
+O vídeo também monta: clientes sem transações nem contas (dois `LEFT JOIN` + `IS NULL`), JOIN múltiplo com tipos de conta e status, relatório financeiro cliente + conta + transações ordenado por nome e data, e volume de transações por tipo de conta.
+
+### Resultado esperado
+
+Você monta relatório cliente + conta + agência, total movimentado por cliente e as listas de "sem correspondência" (cliente sem conta, tipo de conta nunca usado, conta sem transação) sem duplicar linhas sem perceber.
+
+### Erros comuns
+
+- Esquecer o `ON` (ou errar a chave) e gerar produto cartesiano: o resultado explode em linhas.
+- Usar `INNER JOIN` quando a pergunta é "quem **não** tem": isso é `LEFT JOIN` + `IS NULL`.
+- Coluna ambígua (`nome` existe em clientes e agências): prefixe com alias (`c.nome`, `ag.nome`).
+- Somar com JOIN que multiplica linhas (ex.: juntar contas e transações e somar `saldo_inicial`): o saldo repete por transação e o total infla. Agregue antes de juntar (Aula 04) ou some só a coluna do lado "muitos".
+- Achar que `RIGHT JOIN` é obrigatório: inverter as tabelas e usar `LEFT JOIN` lê melhor.
+
+### Checklist
+
+- [ ] Sei a diferença entre `INNER`, `LEFT`, `RIGHT` e `FULL` (simulado).
+- [ ] Sei achar registros sem correspondência com `LEFT JOIN` + `IS NULL`.
+- [ ] Uso alias e prefixo de tabela em toda consulta com JOIN.
+- [ ] Confiro a contagem de linhas antes/depois do JOIN.
+
+---
+
+## Aula 04 · Subconsultas e CTEs: cálculos em etapas
+
+### Objetivo
+
+Resolver perguntas que exigem cálculo intermediário (acima da média, total por cliente, ranking, transações atípicas) com subconsultas e, principalmente, com CTEs organizadas em etapas legíveis de relatório.
+
+### Antes de começar
+
+- Aulas 02 e 03 dominadas (agregação e JOIN são a base de tudo aqui).
+- Arquivos: `CTEs/5572 - Vídeo 4.1` (subconsultas), `4.3` (CTEs com agregações) e `4.4` (relatórios completos).
+
+> ⚠️ Verificar na Alura: o conteúdo do vídeo 4.2 (sem arquivo na pasta) — provavelmente a introdução conceitual às CTEs, resumida no Passo 2 a partir das anotações.
+
+### Passo 1 — Subconsultas: consulta dentro da consulta (vídeo 4.1)
+
+Subconsultas (consultas aninhadas) são executadas dentro de outra consulta: produzem um resultado intermediário que a consulta externa usa. São essenciais quando a análise exige etapas de cálculo antes do resultado final.
+
+Uma subconsulta pode produzir **um único valor**, **uma lista de valores** ou **uma tabela intermediária**. Problemas típicos que ela resolve:
+
+- Encontrar a primeira/última transação de cada conta.
 - Identificar clientes com movimentação acima da média.
 - Listar contas com saldo maior que o saldo médio geral.
 - Filtrar transações acima de um percentual ou valor específico.
-- Determinar clientes que realizaram mais transações que a média geral.
+- Determinar clientes que fizeram mais transações que a média geral.
 
----
-
-### Tipos de Subconsultas e Suas Aplicações
-
-Subconsultas no WHERE:
-
-- Função: Filtram dados com base em cálculos ou resultados intermediários.
-- Exemplo: Selecionar contas cujo saldo_inicial é maior que a média de todos os saldo_inicial.
-- Característica: A condição de filtro é dinâmica, adaptando-se a mudanças nos dados.
+**Subconsulta no WHERE** — filtra com base em cálculo dinâmico (se adapta quando os dados mudam). Ex.: contas cujo `saldo_inicial` é maior que a média de todos os saldos.
 
 ```sql
-Sintaxe
-SELECT * FROM tabela WHERE coluna operando (SELECT coluna FROM tabela WHERE condição);
+-- Sintaxe geral
+SELECT * FROM tabela
+WHERE coluna > (SELECT AVG(coluna) FROM tabela);
 ```
 
-Subconsultas no SELECT:
-
-- Função: Criam colunas calculadas individualmente para cada linha da consulta principal.
-- Exemplo: Adicionar uma coluna que mostra o total_transacoes para cada cliente.
-- Característica: Frequentemente fazem um INNER JOIN com a tabela externa para referenciar dados da linha atual. A subconsulta é executada para cada linha do resultado da consulta principal.
+**Subconsulta no SELECT** — cria coluna calculada linha a linha. Ex.: total de transações de cada cliente. A subconsulta referencia a linha atual da consulta externa (correlacionada) e roda para cada linha do resultado.
 
 ```sql
-Sintaxe
-SELECT 
-    t1.coluna1,
-    (SELECT coluna_sub FROM tabela_sub WHERE tabela_sub.coluna = t1.coluna) AS coluna_calculada
-FROM tabela1 t1;
-```
-
-Subconsultas no FROM (Tabelas Derivadas):
-
-- Função: Criam uma tabela virtual temporária que pode ser usada como uma tabela real na consulta externa.
-- Exemplo: Calcular o total_movimentado por id_conta em uma subconsulta e, em seguida, fazer um JOIN com a tabela contas para obter informações adicionais.
-- Característica: Permitem encadear raciocínios e tornar cada etapa do cálculo mais clara.
-
-```sql
-Sintaxe
 SELECT
-  coluna1,
-  coluna2
-FROM (
-  SELECT
-    coluna_subconsulta1,
-    coluna_subconsulta2
-  FROM
-    tabela_origem_subconsulta
-  WHERE
-    condicao_subconsulta
-  GROUP BY
-    coluna_agrupamento_subconsulta
-) AS nome_alias_da_subconsulta
-JOIN
-  outra_tabela ON condicao_join;
-
+    c.id_cliente,
+    c.nome,
+    (
+        SELECT COUNT(*)
+        FROM transacoes t
+        JOIN contas cc ON cc.id_conta = t.id_conta
+        WHERE cc.id_cliente = c.id_cliente
+    ) AS total_transacoes
+FROM clientes c;
 ```
 
-**Vantagens das Subconsultas**
-
-- Organização Lógica: Estruturam seleções complexas de forma mais compreensível.
-- Redução de JOINs: Podem diminuir a necessidade de múltiplos JOINs.
-- Cálculos Intermediários: Facilitam a realização de etapas de cálculo antes do resultado final.
-- Modularidade: Tornam o código mais modular e fácil de gerenciar.
-
-**Desvantagens das Subconsultas**
-
-- Performance: Podem ser mais lentas que JOINs em alguns cenários.
-- Legibilidade: O uso excessivo pode tornar a consulta difícil de ler e entender.
-
-## CTEs
-A estrutura básica de uma CTE começa com WITH, seguido de um nome para a CTE e a consulta SELECT entre parênteses. Se houver mais de uma CTE, você as separa por vírgulas, e uma CTE pode fazer referência a uma anterior. No final, um SELECT principal utiliza o resultado das CTEs para exibir o resultado final.
-
-**Estrutura Básica de uma CTE**
-
-- Início com a palavra-chave WITH.
-- Atribuição de nomes a SELECTs opcionais.
+**Subconsulta no FROM (tabela derivada)** — cria uma tabela virtual temporária usada como tabela real pela consulta externa. Ex.: calcular o total movimentado por `id_conta` e depois fazer JOIN com `contas`. Permite encadear o raciocínio e deixar cada etapa clara.
 
 ```sql
-WITH nome_cte AS (SELECT ...), nome_outra_cte AS (SELECT ... FROM nome_cte) 
+-- Sintaxe geral
+SELECT coluna1, coluna2
+FROM (
+  SELECT coluna_subconsulta1, coluna_subconsulta2
+  FROM tabela_origem_subconsulta
+  WHERE condicao_subconsulta
+  GROUP BY coluna_agrupamento_subconsulta
+) AS nome_alias_da_subconsulta
+JOIN outra_tabela ON condicao_join;
+```
+
+O vídeo 4.1 também traz: transações maiores que o valor máximo do mês passado, clientes com mais transações que a média geral, última data de transação de uma conta, média de movimentação comparada à média do banco e tabela derivada com total por conta agregado por cliente.
+
+**Vantagens:** organização lógica, redução de JOINs em alguns casos, cálculos intermediários claros, modularidade.
+**Desvantagens:** podem ser mais lentas que JOINs em alguns cenários e o excesso prejudica a legibilidade.
+
+### Passo 2 — CTEs: nomear cada etapa com WITH
+
+A estrutura começa com `WITH`, um nome para a CTE e o `SELECT` entre parênteses. Várias CTEs são separadas por vírgulas, uma CTE pode referenciar as anteriores e o `SELECT` final usa o resultado.
+
+```sql
+WITH nome_cte AS (SELECT ...),
+     nome_outra_cte AS (SELECT ... FROM nome_cte)
 SELECT ... FROM nome_outra_cte;
 ```
-- Múltiplas CTEs são separadas por vírgulas.
-- Uma CTE pode referenciar CTEs anteriores.
-- O SELECT final exibe o resultado.
 
-**Quando Utilizar CTEs**
+**Quando usar CTEs:**
 
-- Consultas muito grandes, com muitos JOINs e subconsultas, que se tornam ilegíveis.
+- Consultas muito grandes, com muitos JOINs e subconsultas, que ficaram ilegíveis.
 - Necessidade de reutilizar cálculos intermediários.
 - Separação da lógica em etapas claras (fluxo de raciocínio).
-- Realização de transformações sequenciais de dados.
+- Transformações sequenciais de dados.
 
-**As principais vantagens das CTEs incluem**:
+**Vantagens:** legibilidade, depuração etapa a etapa, cálculos encadeados, menos repetição de código, SQL mais organizado e profissional.
 
-- Melhora da legibilidade do código.
-- Facilita a depuração, permitindo testar cada etapa.
-- Permite sequências encadeadas de cálculos.
-- Evita a repetição de código.
-- Torna o SQL mais organizado e profissional.
+**Boas práticas:** nomes claros e autoexplicativos; evitar CTEs excessivamente grandes; usar só quando há benefício real de organização; alias claros no SELECT final; manter a ordem lógica das etapas.
 
-**Boas Práticas**
+### Passo 3 — CTEs com agregações: métricas financeiras (vídeo 4.3)
 
-- Nomes claros e autoexplicativos para cada CTE.
-- Evitar CTEs excessivamente grandes.
-- Usar CTEs apenas quando houver um benefício real na organização ou legibilidade.
-- Utilizar alias claros e corretos no SELECT final.
-- Manter a ordem lógica das etapas.
+CTE + agregação (`SUM`, `AVG`, `COUNT`, `MIN`, `MAX`) é a base de relatórios financeiros e métricas: montante total por cliente, média de transações, operações por período, maior/menor transação, ticket médio e ranking de clientes.
 
----
+Aplicações práticas trabalhadas:
 
-### CTEs com Agregações
-CTEs (Common Table Expressions) combinadas com funções de agregação (SUM, AVG, COUNT, MIN, MAX) são a base para a criação de relatórios financeiros e métricas em análises de dados. Essa união permite calcular índices como montante total por cliente, média de transações, número de operações por período, maior/menor transação, ticket médio e ranking de clientes.
+- **Total movimentado por conta:** agregação de valores por `id_conta`.
+- **Total por cliente:** CTEs combinadas somando as transações de todas as contas do cliente.
+- **Ticket médio por tipo de conta:** média, contagem, máximo e mínimo agrupados pelo tipo.
+- **Ranking de clientes:** função de janela `RANK()` sobre o volume financeiro.
+- **Transações por mês:** contagem agrupada por ano e mês (`DATE_FORMAT`).
+- **Clientes acima da média geral:** total transacionado maior que a média de todos.
 
-**Aplicações Práticas em Análises Financeiras**
+**CTEs com JOINs:** as CTEs preparam e organizam os dados em etapas; os JOINs conectam as métricas preparadas às entidades (clientes, contas, tipos), enriquecendo a análise. É a estrutura de qualquer relatório financeiro corporativo.
 
-- **Total Movimentado por Conta**: Agregação de valores transacionados por id_conta.
-- **Total por Cliente**: Combinação de CTEs para somar o total de transações de todas as contas de um cliente.
-- **Ticket Médio por Tipo de Conta**: Cálculo da média, contagem, máximo e mínimo de transações, agrupados pelo tipo de conta.
-- **Ranking de Clientes**: Utilização da função de janela RANK() para classificar clientes com base no volume financeiro.
-- **Transações por Mês**: Contagem de transações agrupadas por ano e mês.
-- **Clientes Acima da Média Geral**: Identificação de clientes cujo total transacionado excede a média de transações de todos os clientes.
+### Passo 4 — Estrutura padrão de relatório com CTEs (vídeo 4.4)
 
-**O Poder das CTEs com JOINs**
+A construção segue uma sequência lógica em três camadas:
 
-- **Propósito**: Combinar CTEs com JOINs permite construir relatórios financeiros completos e organizados, simulando práticas de engenharia de dados em instituições financeiras.
-- **CTEs**: Preparam e organizam os dados em etapas lógicas.
-- **JOINs**: Conectam métricas preparadas a entidades como clientes, contas e tipos, enriquecendo a análise.
-- **Estrutura Lógica**: Essencial para qualquer relatório financeiro corporativo.
-
-**Estrutura Padrão de CTEs para Relatórios**
-
-A construção de relatórios com CTEs segue uma sequência lógica:
-
-- **CTE 1: Filtragem de Dados Brutos**
-  - Extrai o conjunto de dados inicial com base em critérios de tempo ou outros filtros básicos.
-  - Não aplica agregações ou transformações nesta etapa.
+**CTE 1 — Filtragem dos dados brutos.** Extrai o conjunto inicial por tempo ou filtros básicos, sem agregar nem transformar.
 
 ```sql
 WITH ultimos_30_dias AS (
@@ -385,12 +599,10 @@ WITH ultimos_30_dias AS (
 )
 ```
 
-- **CTE 2: Métricas Intermediárias**
-  - Utiliza a CTE anterior para calcular agregações (soma, contagem, média) por uma chave específica (ex: id_conta).
+**CTE 2 — Métricas intermediárias.** Usa a CTE anterior e agrega (soma, contagem, média) por uma chave, ex.: `id_conta`.
 
 ```sql
-,
-total_por_conta AS (
+, total_por_conta AS (
     SELECT
         id_conta,
         SUM(valor) AS total_conta,
@@ -400,13 +612,10 @@ total_por_conta AS (
 )
 ```
 
-- **CTE 3: Enriquecimento com JOINs**
-  - Conecta os resultados das CTEs anteriores com outras tabelas (clientes, contas, tipos) para adicionar contexto.
-  - Pode envolver múltiplos JOINs para ligar diferentes entidades.
+**CTE 3 — Enriquecimento com JOINs.** Conecta os resultados a clientes, contas e tipos para adicionar contexto.
 
 ```sql
-,
-total_por_cliente AS (
+, total_por_cliente AS (
     SELECT
         c.id_cliente,
         c.nome,
@@ -417,23 +626,21 @@ total_por_cliente AS (
     JOIN total_por_conta tc ON ct.id_conta = tc.id_conta
     GROUP BY c.id_cliente, c.nome
 )
-
 ```
 
-- **SELECT Final: Relatório Limpo**
-  - Apresenta o resultado final, aplicando ordenações e filtros adicionais se necessário.
-  - Não deve conter lógica de negócio complexa, apenas a exibição dos dados preparados.
+**SELECT final — relatório limpo.** Só apresenta o resultado, com ordenação e filtros adicionais se necessário. Sem lógica de negócio complexa aqui: a lógica já foi preparada nas CTEs.
 
 ```sql
 SELECT *
 FROM total_por_cliente
 ORDER BY total_cliente DESC;
-    ```
+```
 
-- **Exemplos Práticos de Aplicação**
-  - **Contas sem Transações (Ativas)**:
-    - Identifica contas ativas que não registraram movimentos.
-    - Usa LEFT JOIN para incluir todas as contas e WHERE t.id_transacao IS NULL para filtrar as sem correspondência.
+**Exemplos práticos do vídeo 4.4:**
+
+Contas ativas sem transações (`LEFT JOIN` + `IS NULL` dentro da CTE):
+
+```sql
 WITH contas_sem_transacoes AS (
     SELECT
         ct.id_conta,
@@ -443,13 +650,14 @@ WITH contas_sem_transacoes AS (
     LEFT JOIN transacoes t ON ct.id_conta = t.id_conta
     JOIN clientes c ON c.id_cliente = ct.id_cliente
     WHERE t.id_transacao IS NULL
-    AND ct.id_status = 1 -- Exemplo: status 1 = ativa
+      AND ct.id_status = 1  -- status 1 = ativa (confirmar na tabela status_conta)
 )
-SELECT *
-FROM contas_sem_transacoes;
-Extrato Resumido por Tipo de Conta:
+SELECT * FROM contas_sem_transacoes;
+```
 
-Calcula métricas agregadas (contagem, soma, média, max, min) para transações, agrupadas por tipo de conta.
+Extrato resumido por tipo de conta (contagem, soma, média, máximo, mínimo):
+
+```sql
 WITH transacoes_tipos AS (
     SELECT
         tp.nome AS tipo_conta,
@@ -470,8 +678,7 @@ GROUP BY tipo_conta
 ORDER BY volume_total DESC;
 ```
 
-- **Ranking de Clientes por Movimento Total**:
-  - Calcula o total de transações por conta, depois por cliente, e aplica uma função de ranking (RANK() OVER).
+Ranking de clientes por movimento total (total por conta → total por cliente → `RANK()`):
 
 ```sql
 WITH total_por_conta AS (
@@ -500,8 +707,7 @@ FROM ranking
 WHERE posicao <= 20;
 ```
 
-- **Identificação de Transações Atípicas**:
-  - Detecta transações cujo valor é significativamente maior que a média (ex: o dobro da média) por conta.
+Transações atípicas (valor maior que o dobro da média da conta):
 
 ```sql
 WITH media_por_cliente AS (
@@ -525,136 +731,101 @@ FROM transacoes_acima_do_dobro
 ORDER BY valor DESC;
 ```
 
-----
+### Resultado esperado
 
-## Introdução ao DML
+Você escreve relatório em etapas nomeadas (filtrar → agregar → enriquecer → apresentar), depura rodando uma CTE por vez e entrega ranking de clientes e detecção de transações atípicas sem uma query monolítica ilegível.
 
-A manipulação de dados em SQL é realizada através da DML (Data Manipulation Language), que permite alterar o conteúdo das tabelas. É uma etapa poderosa e crítica, especialmente em bancos de dados financeiros.
+### Erros comuns
 
-**Usos Comuns do DML:**
+- Subconsulta escalar retornando mais de uma linha (`Subquery returns more than 1 row`): faltou agregação ou filtro dentro dela.
+- Tabela derivada sem alias no `FROM`: o MySQL exige alias.
+- CTE gigante fazendo tudo de uma vez: perde o benefício de depurar por etapa.
+- Agregar depois de JOIN que multiplica linhas (ver Aula 03): agregue na CTE **antes** de enriquecer.
+- Comparar com média incluindo o próprio registro sem perceber — em "acima da média", defina se a média é geral, por conta ou por cliente (o exemplo de atípicas usa média por conta, apesar do nome `media_por_cliente`).
 
-- Carga de grandes volumes de dados de outras fontes (APIs, arquivos).
-- Simulação de dados para testes e ajustes.
-- Correção de inconsistências ou adaptação de dados externos.
-- Execução de processos de ETL (Extract, Transform, Load) para transformar e carregar dados.
-- Preparação de ambientes de teste e homologação com dados realistas.
+### Checklist
 
-**Comandos Fundamentais do DML**
-
-Os três comandos essenciais para a manipulação de dados são:
-
-- INSERT: Adiciona novas linhas a uma tabela.
-- UPDATE: Modifica linhas existentes em uma tabela.
-- DELETE: Elimina linhas de uma tabela.
-
-**Diferença entre DML, DDL e DCL:**
-
-- DML (Data Manipulation Language): Insere, modifica e elimina dados (INSERT, UPDATE, DELETE).
-- DDL (Data Definition Language): Cria ou altera a estrutura do sistema de dados (CREATE, ALTER, DROP, TRUNCATE).
-- DCL (Data Control Language): Controla acessos e permissões (GRANT, REVOKE).
-
-**Criticidade do DML em Bancos Financeiros**
-
-Em sistemas financeiros, as operações DML têm um impacto direto e significativo:
-
-- INSERT: Criação de novos clientes, contas, transações.
-- UPDATE: Mudança de estado de contas, correção de registros, ajuste de saldos, atualização de dados sensíveis.
-- DELETE: Eliminação de dados incorretos, limpeza de testes, remoção de registros inválidos.
+- [ ] Sei subconsulta no `WHERE`, no `SELECT` e no `FROM` e quando cada uma serve.
+- [ ] Escrevo CTEs encadeadas com nomes que explicam a etapa.
+- [ ] Monto relatório no padrão filtrar → agregar → enriquecer → apresentar.
+- [ ] Sei usar `RANK() OVER (...)` para ranking.
 
 ---
 
-Toda modificação deve ser auditável, rastreável e explicável para garantir conformidade legal e regulatória, além de assegurar a confiabilidade dos dados para relatórios e decisões estratégicas.
+## Aula 05 · DML, transações, concorrência e isolamento
 
-**Comandos de Inserção e Modificação**
+### Objetivo
 
-Para adicionar uma nova linha, especifique a tabela, as colunas e os valores. Campos auto-incremento (como id_cliente) não precisam ser incluídos no comando.
+Alterar dados com segurança (`INSERT`, `UPDATE`, `DELETE`), agrupar operações indivisíveis em transações ACID e entender o que acontece quando duas sessões mexem no mesmo saldo ao mesmo tempo.
 
-**Exemplo de INSERT:**
+### Antes de começar
 
-```sql
-INSERT INTO clientes (
-    nome,
-    documento,
-    data_nascimento,
-    data_cadastro,
-    status
-)
-VALUES (
-    'Carlos Henrique Lima',
-    '12345678901',
-    '1985-06-12',
-    NOW(),
-    'ATIVO'
-);
-```
+- Banco populado das aulas anteriores.
+- Arquivos: `Transacoes-DML/5572 - Vídeo 5.1` (DML), `5.2` (transações) e `5.4` (isolamento, com arquivos separados Aba1/Aba2 para duas sessões).
 
-**Atualizando Dados Existentes (UPDATE):**
+> ⚠️ Verificar na Alura: o conteúdo do vídeo 5.3 (sem arquivo na pasta) — pelas anotações, é a parte conceitual de concorrência e locks do Passo 4.
 
-Para modificar dados, utilize UPDATE seguido do nome da tabela, SET para definir as novas colunas e valores, e WHERE para especificar quais linhas serão afetadas.
+### Passo 1 — DML: manipular dados (vídeo 5.1)
 
-**Exemplo de UPDATE:**
+A DML (Data Manipulation Language) altera o conteúdo das tabelas. É uma etapa poderosa e crítica, especialmente em bancos financeiros.
+
+**Usos comuns:** carga de grandes volumes de outras fontes (APIs, arquivos); simulação de dados para testes e ajustes; correção de inconsistências ou adaptação de dados externos; processos de ETL; preparação de ambientes de teste/homologação com dados realistas.
+
+**Os três comandos fundamentais:** `INSERT` adiciona linhas; `UPDATE` modifica linhas existentes; `DELETE` elimina linhas.
+
+**DML × DDL × DCL:**
+
+- **DML** (Data Manipulation Language): insere, modifica e elimina dados (`INSERT`, `UPDATE`, `DELETE`).
+- **DDL** (Data Definition Language): cria ou altera a estrutura (`CREATE`, `ALTER`, `DROP`, `TRUNCATE`).
+- **DCL** (Data Control Language): controla acessos e permissões (`GRANT`, `REVOKE`).
+
+**Criticidade em bancos financeiros:** `INSERT` cria clientes, contas e transações; `UPDATE` muda estado de contas, corrige registros, ajusta saldos e atualiza dados sensíveis; `DELETE` elimina dados incorretos, limpa testes e remove registros inválidos. **Toda modificação deve ser auditável, rastreável e explicável** — conformidade legal/regulatória e confiabilidade para relatórios e decisões estratégicas.
 
 ```sql
+-- INSERT: campos auto-incremento (id_cliente) não entram no comando
+INSERT INTO clientes (nome, documento, data_nascimento, data_cadastro, status)
+VALUES ('Carlos Henrique Lima', '12345678901', '1985-06-12', NOW(), 'ATIVO');
+
+-- UPDATE: SET define o novo valor, WHERE define quais linhas
 UPDATE clientes
 SET nome = 'Carlos H. Lima'
 WHERE id_cliente = 1;
+
+-- DELETE sempre com WHERE (exemplo do vídeo: remover transação de teste)
+DELETE FROM transacoes
+WHERE descricao = 'Depósito inicial'
+  AND id_conta = 1;
 ```
 
----
+**Boas práticas de DML:**
 
-**Boas Práticas para o Uso de DML:**
+- Sempre usar `WHERE` em `UPDATE` e `DELETE` para não alterar a tabela inteira.
+- Respeitar as chaves primárias (integridade).
+- Verificar com `SELECT` antes de um DML crítico para entender o impacto (mesmo `WHERE`, conte as linhas).
+- Nunca executar DML crítico sem entender as consequências.
 
-- Sempre usar WHERE: Em comandos UPDATE e DELETE para evitar alterações em toda a tabela.
-- Respeitar Chaves Primárias (PKs): Garante a integridade dos dados.
-- Verificar com SELECT: Antes de executar um DML crítico, faça um SELECT para entender o impacto.
-- Compreender o Impacto: Nunca execute DML crítico sem entender suas consequências.
+### Passo 2 — Transações e o princípio ACID (vídeo 5.2)
 
----
+Transação é um bloco de operações executado de forma indivisível: **ou todas concluem com sucesso, ou nenhuma é aplicada** — o banco nunca fica em estado inconsistente. Fundamental em sistemas financeiros.
 
-## Transações em MySQL: Garantindo a Integridade dos Dados
+**ACID:**
 
-As transações são blocos de operações que devem ser executadas de forma indivisível. A regra é clara: ou todas as operações são concluídas com sucesso, ou nenhuma delas é aplicada, garantindo que o banco de dados nunca fique em um estado inconsistente. Isso é fundamental, especialmente em sistemas que lidam com dados financeiros.
+- **Atomicidade:** as operações são uma unidade indivisível; se qualquer parte falhar, toda a transação é desfeita.
+- **Consistência:** a transação leva o banco de um estado válido a outro estado válido, respeitando regras e restrições.
+- **Isolamento:** transações simultâneas executam isoladas, sem interferir umas nas outras, como se fossem sequenciais.
+- **Durabilidade:** depois do `COMMIT`, as alterações são permanentes e resistem a falhas do sistema.
 
-### O Princípio ACID
-
-As transações em MySQL aderem ao princípio ACID, um conjunto de propriedades que asseguram a confiabilidade das transações:
-
-- **Atomicidade**: As operações são tratadas como uma unidade indivisível. Se qualquer parte da transação falhar, toda a transação é desfeita.
-- **Consistência**: Garante que a transação leve o banco de dados de um estado válido para outro estado válido, respeitando todas as regras e restrições.
-- **Isolamento**: Transações simultâneas são executadas de forma isolada, sem interferir umas nas outras, como se estivessem sendo processadas sequencialmente.
-- **Durabilidade**: Uma vez que uma transação é confirmada (commit), suas alterações são permanentes e resistem a falhas do sistema.
-
-### Estrutura Básica de uma Transação
-
-Para iniciar, gerenciar e finalizar uma transação, utilizamos os seguintes comandos:
-
-- **Início da Transação**:
+**Estrutura básica:**
 
 ```sql
-START TRANSACTION;
+START TRANSACTION;  -- a partir daqui, nada é permanente até confirmar
+-- ... INSERT / UPDATE / DELETE ...
+COMMIT;             -- torna tudo permanente
+-- ou
+ROLLBACK;           -- desfaz tudo desde o START TRANSACTION
 ```
 
-A partir deste ponto, todas as operações DML (INSERT, UPDATE, DELETE) são consideradas parte da transação e não são permanentes até a confirmação.
-
-- **Confirmação da Transação**:
-
-```sql
-COMMIT;
-```
-
-Este comando torna permanentes todas as alterações realizadas desde o START TRANSACTION.
-
-- **Reversão da Transação**:
-
-```sql
-ROLLBACK;
-```
-
-Este comando desfaz todas as alterações realizadas desde o START TRANSACTION, retornando o banco de dados ao estado anterior.
-
-### Exemplos Práticos
-
-**Operação de Crédito e Atualização de Saldo**:
+**Exemplo 1 — crédito + atualização de saldo (as duas operações juntas ou nenhuma):**
 
 ```sql
 START TRANSACTION;
@@ -666,10 +837,10 @@ UPDATE contas
 SET saldo_inicial = saldo_inicial + 500.00
 WHERE id_conta = 1;
 
-COMMIT; -- Confirma ambas as operações
+COMMIT;
 ```
 
-**Simulação de Erro e Reversão**:
+**Exemplo 2 — simulação de erro e reversão:**
 
 ```sql
 START TRANSACTION;
@@ -677,421 +848,224 @@ START TRANSACTION;
 INSERT INTO transacoes (id_conta, tipo, descricao, valor, data_transacao)
 VALUES (1, 'DEBITO', 'Tentativa de saque', 2000.00, NOW());
 
-ROLLBACK; -- Desfaz a inserção, pois houve um erro ou arrependimento
+ROLLBACK;  -- desfaz a inserção
 ```
 
-**Transferência entre Contas**:
+**Exemplo 3 — transferência entre contas:**
 
 ```sql
 START TRANSACTION;
 
-UPDATE contas
-SET saldo_inicial = saldo_inicial - 300.00
-WHERE id_conta = 1;
-
-UPDATE contas
-SET saldo_inicial = saldo_inicial + 300.00
-WHERE id_conta = 2;
+UPDATE contas SET saldo_inicial = saldo_inicial - 300.00 WHERE id_conta = 1;
+UPDATE contas SET saldo_inicial = saldo_inicial + 300.00 WHERE id_conta = 2;
 
 INSERT INTO transacoes (id_conta, tipo, descricao, valor, data_transacao)
 VALUES
 (1, 'DEBITO', 'Transferência enviada', 300.00, NOW()),
 (2, 'CREDITO', 'Transferência recebida', 300.00, NOW());
 
-COMMIT; -- Confirma todas as atualizações e inserções
+COMMIT;
 ```
 
-### Quando Utilizar Transações
+**Quando usar transação:** alterações em múltiplas linhas relacionadas; regras de negócio sensíveis; atualização de saldos/valores financeiros; correção manual de dados; ajustes de auditoria.
 
-Transações são essenciais em situações onde a inconsistência de dados é inaceitável:
+**Boas práticas:** revise tudo antes do `COMMIT` (é irreversível); evite transações longas (bloqueiam dados e derrubam performance); confira os `WHERE` dentro da transação; `COMMIT` é decisão consciente, nunca automática.
 
-- **Alterações em múltiplas linhas relacionadas**.
-- **Execução de regras de negócio sensíveis**.
-- **Atualização de saldos ou valores financeiros**.
-- **Correção manual de dados**.
-- **Ajustes de auditoria**.
+### Passo 3 — Concorrência e locks
 
-### Boas Práticas
+Concorrência é gerenciar múltiplas operações ao mesmo tempo com segurança e consistência, sem corromper dados. O MySQL usa **bloqueios (locks)**, principalmente a nível de linha: outras partes da tabela continuam acessíveis enquanto uma linha específica é modificada.
 
-- **Sempre revise as operações antes de executar COMMIT, pois é irreversível**.
-- **Evite transações muito longas para não bloquear dados e impactar a performance**.
-- **Sempre verifique os filtros (WHERE) em comandos UPDATE e DELETE dentro de transações**.
-- **O COMMIT deve ser uma decisão consciente, nunca automática**.
+- **Shared Lock (compartilhado):** várias transações leem o mesmo dado ao mesmo tempo, mas nenhuma escreve enquanto a leitura está ativa.
+- **Exclusive Lock (exclusivo):** impede qualquer outra transação de ler ou escrever a mesma linha enquanto uma transação escreve.
+
+### Passo 4 — Níveis de isolamento e seus problemas (vídeo 5.4)
+
+Isolamento define quanto uma transação enxerga das alterações ainda não confirmadas das outras.
+
+| Nível | Comportamento | Problema que ainda pode ocorrer |
+|---|---|---|
+| **Read Uncommitted** | Permite "leitura suja" (dirty read): lê dado ainda não confirmado por outra transação | Informação temporária/inconsistente que pode ser desfeita |
+| **Read Committed** | Só lê dado já confirmado (`COMMIT`) | O mesmo dado pode mudar entre duas leituras na mesma transação (non-repeatable read) |
+| **Repeatable Read** | **Padrão do MySQL.** Dentro da transação, reler o mesmo dado retorna o mesmo valor, mesmo com commits alheios no meio | Leitura fantasma (phantom read): novas linhas aparecendo em consultas repetidas* |
+| **Serializable** | Máximo isolamento: transações executam sequencialmente, sem interferência | Maior consistência, impacto significativo de desempenho |
+
+\* Ressalva: no InnoDB, o Repeatable Read usa locks de intervalo (gap locks) e na prática também evita a maioria dos phantom reads em leituras com lock — o comportamento exato depende do tipo de leitura.
+
+**Problemas de concorrência, resumindo:** *Dirty Read* (ler o que ainda pode ser desfeito), *Non-Repeatable Read* (mesmo dado, valores diferentes na mesma transação) e *Phantom Read* (linhas novas surgindo entre execuções da mesma consulta).
+
+**Como o vídeo 5.4 testa isso:** duas abas/sessões abertas ao mesmo tempo. A Aba 1 altera o saldo da conta 1 dentro de uma transação; a Aba 2 relê o saldo antes e depois do `COMMIT` da Aba 1, repetindo o experimento em cada nível:
+
+```sql
+-- Nas duas abas, antes de começar:
+SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;  -- ou REPEATABLE READ / SERIALIZABLE
+START TRANSACTION;
+
+SELECT CONNECTION_ID(), @@autocommit, @@transaction_isolation;
+
+SELECT saldo_inicial FROM contas WHERE id_conta = 1;
+```
+
+No experimento `SERIALIZABLE`, a Aba 1 usa `SELECT ... FOR UPDATE` para travar a linha antes de atualizar — a Aba 2 espera.
+
+**Boas práticas:** entender concorrência é fundamental para a integridade; transações longas bloqueiam o sistema, mais ainda em níveis altos de isolamento; a escolha do nível equilibra segurança, consistência e desempenho.
+
+### Resultado esperado
+
+Você faz DML com `WHERE` conferido por `SELECT`, executa transferência dentro de transação com `COMMIT`/`ROLLBACK` conscientes e demonstra, em duas sessões, a diferença prática entre Read Committed, Repeatable Read e Serializable.
+
+### Erros comuns
+
+- `UPDATE`/`DELETE` sem `WHERE` (ou com `WHERE` errado) fora de transação: sem volta fácil.
+- Abrir transação, esquecer o `COMMIT` e travar linhas para todo mundo.
+- Transação longa com leitura/espera no meio (ex.: esperando resposta de API) segurando lock.
+- Achar que `ROLLBACK` desfaz `CREATE`/`ALTER`/`DROP`: DDL no MySQL faz commit implícito.
+- Testar isolamento numa sessão só: sem a segunda aba, você não vê o fenômeno.
+
+### Checklist
+
+- [ ] Sei DML × DDL × DCL e uso `SELECT` antes de DML crítico.
+- [ ] Sei explicar ACID com o exemplo da transferência.
+- [ ] Uso `START TRANSACTION`/`COMMIT`/`ROLLBACK` de forma consciente.
+- [ ] Sei os 4 níveis de isolamento, o padrão do MySQL e os 3 problemas clássicos.
 
 ---
 
-## Concorrência e Isolamento
+## Aula 06 · Funções de texto, número e data + JSON
 
-A concorrência é essencial para gerenciar múltiplas operações em um banco de dados ao mesmo tempo. Ela garante que as alterações sejam feitas de forma segura e consistente, evitando a corrupção de dados.
+### Objetivo
 
-O MySQL utiliza **mecanismos de bloqueio (locks)** para controlar o acesso simultâneo aos dados. Esses bloqueios são aplicados principalmente a nível de linha, permitindo que outras partes da tabela sejam acessadas enquanto uma linha específica está sendo modificada.
+Transformar e limpar valores direto no SQL (padronizar texto, arredondar, classificar, tratar nulos, manipular datas) e trabalhar com dados semiestruturados usando o tipo `JSON` nativo — incluindo indexar um campo JSON via coluna gerada.
 
-- **Shared Lock**: Permite que várias transações leiam o mesmo dado simultaneamente, mas impede qualquer escrita enquanto a leitura está ativa.
-- **Exclusive Lock**: Mais restritivo, impede que qualquer outra transação leia ou escreva a mesma linha enquanto uma transação está escrevendo.
+### Antes de começar
 
-### Isolamento
+- Banco populado; `transacoes` com `descricao`, `valor` e `data_transacao`.
+- Arquivos: `Data_JSON/5572 - Vídeo 6.1` (funções de texto/número), `6.2` (datas), `6.3` (JSON) e `6.4` (índice em JSON). A pasta se chama Data_JSON, mas os vídeos 6.1 e 6.2 são de funções.
 
-O isolamento define o grau em que as transações são independentes umas das outras, ou seja, o quanto uma transação pode ver as alterações de outras transações que ainda não foram confirmadas.
+### Passo 1 — Funções de texto: padronizar e limpar (vídeo 6.1)
 
-**Níveis de Isolamento no MySQL:**
+Ideais para padronizar e limpar dados textuais, como nomes de clientes e descrições:
 
-**Read Uncommitted:** 
-- Permite "leituras sujas" (Dirty Reads), onde uma transação pode ler dados que ainda não foram confirmados por outra.
-- Pode levar a informações temporárias e inconsistentes.
-
-**Read Committed:**
-- Elimina Dirty Reads, pois só permite a leitura de dados que já foram confirmados (commit). 
-- Ainda pode ocorrer que o mesmo dado mude entre duas leituras dentro da mesma transação se outra transação confirmar uma alteração nesse intervalo.
-
-**Repeatable Read:** 
-- Nível de isolamento padrão do MySQL.
-- Garante que, dentro da mesma transação, as leituras dos mesmos dados retornarão os mesmos valores, mesmo que outras transações tenham feito commit de alterações.
-- Pode ocorrer o problema de "leitura fantasma" (Phantom Read), onde novas linhas aparecem em consultas repetidas.
-
-**Serializable:** 
-- Nível máximo de isolamento.
-- As transações são executadas sequencialmente, uma após a outra, eliminando qualquer interferência.
-- Oferece a maior consistência, mas com um impacto significativo no desempenho.
-
-**Problemas de Concorrência e Isolamento**
-- **Dirty Read**: Leitura de dados não confirmados que podem ser desfeitos.
-- **Non-Repeatable Read**: O mesmo dado lido em momentos diferentes dentro da mesma transação apresenta valores distintos.
-- **Phantom Read**: Novas linhas aparecem em um conjunto de resultados entre duas execuções da mesma consulta.
-
-**Boas Práticas**
-- Compreender a concorrência é fundamental para a integridade dos dados.
-- Transações longas podem bloquear o sistema, especialmente em níveis de isolamento mais altos.
-- A escolha adequada do nível de isolamento é crucial para equilibrar segurança, consistência e desempenho.
-
-## Manipulando Strings, Números e Dados
-
-As funções avançadas no MySQL são ferramentas poderosas para transformar e enriquecer dados, sendo cruciais para engenheiros de dados, relatórios financeiros e processos de limpeza. Elas permitem ir além da estruturação e cruzamento de tabelas, focando na manipulação direta dos valores.
-
-### Funções de Texto
-
-Essas funções são ideais para padronizar e limpar dados textuais, como nomes de clientes e descrições.
-
-**Padronização de Caixa:**
-
-- **UCASE(coluna)**: Converte todo o texto para maiúsculas.
-- **LCASE(coluna)**: Converte todo o texto para minúsculas.
-
-Exemplo: 
 ```sql
-SELECT UCASE(nome) FROM clientes;
+SELECT UCASE(nome) FROM clientes;                 -- maiúsculas (LCASE = minúsculas)
+SELECT TRIM(' texto com espaços ');               -- remove espaços das pontas (LTRIM/RTRIM = só um lado)
+SELECT SUBSTRING(descricao, 1, 20) FROM transacoes;  -- extrai trecho: início, quantidade
+SELECT REPLACE(descricao, 'PIX', 'TRANSFERÊNCIA PIX') FROM transacoes;  -- substitui fragmento
+SELECT CONCAT(codigo_agencia, '-', numero_conta) FROM contas;           -- concatena valores
 ```
 
-**Remoção de Espaços:**
+### Passo 2 — Funções numéricas, classificação e nulos (vídeo 6.1)
 
-- **TRIM(coluna)**: Remove espaços do início e do fim do texto.
-- **LTRIM(coluna)**: Remove espaços apenas do início (esquerda).
-- **RTRIM(coluna)**: Remove espaços apenas do fim (direita).
-
-Exemplo: 
 ```sql
-SELECT TRIM(' texto com espaços ');
+SELECT ROUND(valor, 1) FROM transacoes;     -- arredonda para N casas decimais
+SELECT CEIL(41.6), FLOOR(41.6);             -- teto (42) e piso (41)
+SELECT FORMAT(valor * 1000, 2, 'pt_BR') FROM transacoes;  -- formata como texto na localidade
 ```
 
-**Extração e Substituição:**
-
-- **SUBSTRING(coluna, posição_inicial, quantidade_caracteres)**: Extrai uma parte do texto.
-- **REPLACE(coluna, 'texto_antigo', 'texto_novo')**: Substitui um fragmento de texto por outro.
-
-Exemplo: 
-```sql
-SELECT SUBSTRING(descricao, 1, 20) FROM transacoes;
-```
-
-Exemplo: 
-```sql
-SELECT REPLACE(descricao, 'PIX', 'TRANSFERÊNCIA PIX') FROM transacoes;
-```
-
-**Concatenação:**
-
-- **CONCAT(valor1, valor2, ...)**: Une múltiplos valores em um único texto.
-
-Exemplo: 
-```sql
-SELECT CONCAT(codigo_agencia, '-', numero_conta) FROM contas;
-```
-
-### Funções Numéricas
-
-Essas funções são aplicadas para arredondamentos e ajustes matemáticos em valores numéricos.
-
-**Arredondamento:**
-
-- **ROUND(numero, casas_decimais)**: Arredonda um número para o número de casas decimais especificado.
-- **CEIL(numero)**: Retorna o menor inteiro maior ou igual ao número.
-- **FLOOR(numero)**: Retorna o maior inteiro menor ou igual ao número.
-
-Exemplo: 
-```sql
-SELECT ROUND(valor, 1) FROM transacoes;
-```
-
-Exemplo: 
-```sql
-SELECT CEIL(41.6), FLOOR(41.6);
-```
-
-**Arredondamento:**
-
-- **ROUND(numero, casas_decimais)**: Arredonda um número para o número de casas decimais especificado.
-- **CEIL(numero)**: Retorna o menor inteiro maior ou igual ao número.
-- **FLOOR(numero)**: Retorna o maior inteiro menor ou igual ao número.
-
-Exemplo: 
-```sql
-SELECT ROUND(valor, 1) FROM transacoes;
-```
-
-Exemplo: 
-```sql
-SELECT CEIL(41.6), FLOOR(41.6);
-```
-**Formatação para Exibição:**
-
-- **FORMAT(numero, casas_decimais, 'localidade')**: Formata um número como texto, aplicando regras de localidade (ex: separador decimal).
-
-Exemplo: 
-```sql
-SELECT FORMAT(valor * 1000, 2, 'pt_BR') FROM transacoes;
-```
-
-**Funções de Controle de Fluxo e Tratamento de Nulos**
-
-Essas funções permitem criar lógicas condicionais e gerenciar valores ausentes.
-
-**Classificação Condicional:**
-
-- **CASE WHEN condição1 THEN resultado1 WHEN condição2 THEN resultado2 ELSE resultado_padrao END**: Permite criar múltiplas condições para classificar valores.
-
-Exemplo:
-```sql
-CASE
-    WHEN valor >= 1000 THEN 'ALTA'
-    WHEN valor >= 300 THEN 'MEDIA'
-    ELSE 'BAIXA'
-END AS classificacao
-```
-
-**Tratamento de Valores Nulos:**
-
-- **IFNULL(coluna, valor_padrao)**: Substitui valores NULL por um valor padrão.
-- **NULLIF(valor1, valor2)**: Retorna NULL se valor1 for igual a valor2; caso contrário, retorna valor1.
-
-Exemplo: 
-```sql
-SELECT IFNULL(descricao, 'SEM DESCRIÇÃO') FROM transacoes;
-```
-
-Exemplo: 
-```sql
-SELECT NULLIF(valor, 0) FROM transacoes;
-```
-
-## Manipulação de Datas e Horários em SQL
-
-**A Importância do Tempo em Sistemas Bancários**
-
-O tempo é um elemento crucial em qualquer sistema bancário, essencial para registrar transações, datas de abertura de contas, períodos de auditoria e ciclos de relatórios. A manipulação de datas e horários em SQL é uma habilidade fundamental para engenheiros e analistas de dados que trabalham com informações financeiras.
-
-**Tipos de Dados Temporais em SQL**
-
-Existem diferentes tipos de dados para armazenar informações temporais:
-
-- **DATE**: Armazena apenas a data (ano, mês, dia), sem informações de hora.
-
-Exemplo: 
-```sql
-SELECT data_abertura FROM contas;
-```
-
-- **DATETIME**: Armazena tanto a data quanto a hora.
-
-Exemplo: 
-```sql
-SELECT data_transacao FROM transacoes;
-```
-
-- **TIMESTAMP**: Armazena data e hora, sendo sensível ao fuso horário. O MySQL armazena o valor em UTC e o converte para o fuso horário da sessão ou do servidor ao consultar. É ideal para registrar datas de criação de logs, últimas modificações (Updated At).
-
-Exemplo: 
-```sql
-SELECT NOW();
-```
-
-**Funções Essenciais para Manipulação de Datas**
-
-Diversas funções SQL permitem trabalhar com datas e horários:
-
-- **NOW()**: Retorna a data e hora atual do servidor.
-- **CURDATE()**: Retorna apenas a data atual.
-- **CURTIME()**: Retorna apenas a hora atual.
+Classificação condicional com `CASE` e tratamento de nulos:
 
 ```sql
 SELECT
-    NOW() AS data_hora_atual,
-    CURDATE() AS data_atual,
-    CURTIME() AS hora_atual;
-```
-
-- **DATE_SUB(data, INTERVAL valor unidade)**: Subtrai um intervalo de tempo de uma data.
-
-Exemplo:
-
-```sql
-SELECT
-    data_transacao,
-    DATE_SUB(data_transacao, INTERVAL 30 DAY) AS data_30_dias_antes
+    id_transacao,
+    valor,
+    CASE
+        WHEN valor >= 1000 THEN 'ALTA'
+        WHEN valor >= 300 THEN 'MEDIA'
+        ELSE 'BAIXA'
+    END AS classificacao
 FROM transacoes;
+
+SELECT IFNULL(descricao, 'SEM DESCRIÇÃO') FROM transacoes;  -- NULL vira valor padrão
+SELECT NULLIF(valor, 0) FROM transacoes;  -- retorna NULL se os dois valores forem iguais
 ```
 
-- **DATE_ADD(data, INTERVAL valor unidade)**: Adiciona um intervalo de tempo a uma data.
+O vídeo fecha com um exemplo integrado no SupremaBank: nome em maiúsculas, quantidade de transações, total movimentado arredondado e perfil de movimentação (`ALTO VOLUME` acima de 5.000) por cliente, combinando função, agregação, JOIN e `CASE`.
+
+### Passo 3 — Datas e horários (vídeo 6.2)
+
+O tempo é crucial em sistema bancário: registrar transações, abertura de contas, períodos de auditoria e ciclos de relatórios.
+
+**Tipos temporais:**
+
+- `DATE` — só a data (ano, mês, dia). Ex.: `data_abertura` das contas.
+- `DATETIME` — data e hora. Ex.: `data_transacao`.
+- `TIMESTAMP` — data e hora sensível a fuso: o MySQL armazena em UTC e converte para o fuso da sessão/servidor ao consultar. Ideal para logs e "última modificação" (updated at).
+
+**Funções essenciais:**
 
 ```sql
-SELECT
-    CURDATE(),
-    DATE_ADD(CURDATE(), INTERVAL 1 MONTH) AS proximo_mes;
-```
+SELECT NOW() AS data_hora_atual, CURDATE() AS data_atual, CURTIME() AS hora_atual;
 
-- **DATEDIFF(data1, data2)**: Calcula a diferença entre duas datas em dias.
+SELECT data_transacao,
+       DATE_SUB(data_transacao, INTERVAL 30 DAY) AS data_30_dias_antes
+FROM transacoes;
 
-```sql
-SELECT
-    id_conta,
-    DATEDIFF(CURDATE(), data_abertura) AS dias_desde_abertura
+SELECT CURDATE(), DATE_ADD(CURDATE(), INTERVAL 1 MONTH) AS proximo_mes;
+
+SELECT id_conta, DATEDIFF(CURDATE(), data_abertura) AS dias_desde_abertura
 FROM contas;
-```
 
-- **TIMESTAMPDIFF(unidade, data_inicio, data_fim)**: Calcula a diferença entre duas datas em uma unidade específica (MONTH, YEAR, HOUR, etc.).
-
-```sql
-SELECT
-    id_conta,
-    TIMESTAMPDIFF(MONTH, data_abertura, CURDATE()) AS meses_de_conta
+SELECT id_conta, TIMESTAMPDIFF(MONTH, data_abertura, CURDATE()) AS meses_de_conta
 FROM contas;
-```
 
-- **YEAR(data), MONTH(data), DAY(data)**: Extraem partes específicas de uma data.
-
-```sql
-SELECT
-    YEAR(data_transacao) AS ano,
-    MONTH(data_transacao) AS mes,
-    COUNT(*) AS total_transacoes
+SELECT YEAR(data_transacao) AS ano, MONTH(data_transacao) AS mes,
+       COUNT(*) AS total_transacoes
 FROM transacoes
 GROUP BY YEAR(data_transacao), MONTH(data_transacao);
+
+SELECT QUARTER(data_transacao) AS trimestre FROM transacoes;  -- trimestre 1–4
 ```
 
-- **DATE_FORMAT(data, formato)**: Formata uma data em um formato de texto específico para visualização ou exportação.
-    - **%d**: dia do mês (01-31)
-    - **%m**: mês (01-12)
-    - **%Y**: ano com quatro dígitos
-    - **%H**: hora (00-23)
-    - **%i**: minutos (00-59)
-    - **%M**: nome do mês
-    - **%W**: nome do dia da semana
+**Formatação com `DATE_FORMAT`** (só na exibição/exportação): `%d` dia (01–31), `%m` mês (01–12), `%Y` ano com 4 dígitos, `%H` hora (00–23), `%i` minutos (00–59), `%M` nome do mês, `%W` nome do dia da semana.
 
 ```sql
-SELECT
-    DATE_FORMAT(data_transacao, '%d/%m/%Y %H:%i') AS data_formatada
-FROM transacoes;
-
-- **QUARTER(data)**: Retorna o trimestre do ano (1-4).
-
-```sql
-SELECT
-    QUARTER(data_transacao) AS trimestre
+SELECT DATE_FORMAT(data_transacao, '%d/%m/%Y %H:%i') AS data_formatada
 FROM transacoes;
 ```
 
-### Boas Práticas com Datas
+O vídeo 6.2 ainda exercita: `HOUR`/`MINUTE`, formatos só-data (padrão brasileiro), só-hora, mês/ano para relatório mensal, nome do mês, dia da semana, data ISO para integrações, ano + trimestre financeiro, transações dos últimos 30 dias e contas sem movimentação há mais de 60 dias.
 
-- **Evitar funções em colunas de filtros grandes**: Isso pode prejudicar o desempenho. Prefira filtrar períodos usando DATE_ADD ou DATE_SUB com a coluna diretamente.
-- **Padronizar formatação apenas na visualização**: Armazene as datas em seu formato original no banco de dados e aplique a formatação apenas no momento da exibição ou exportação.
-- **Usar TIMESTAMPDIFF para métricas temporais**: É mais flexível para calcular diferenças em diversas unidades.
+**Boas práticas com datas:**
 
-## JSON no MySQL
+- Evitar funções em colunas de filtros grandes (prejudica o desempenho e o uso de índice — Aula 08). Prefira filtrar período comparando a coluna direto com `DATE_ADD`/`DATE_SUB` calculados do outro lado.
+- Formatar só na visualização: armazene no formato original e formate ao exibir/exportar.
+- Usar `TIMESTAMPDIFF` para métricas temporais: é flexível para diferenças em várias unidades.
 
-JSON (JavaScript Object Notation) é um formato de dados leve e padronizado, baseado em chave-valor, usado para representar informações estruturadas. Sua principal vantagem é a flexibilidade, permitindo armazenar dados semiestruturados, o que é muito útil em integrações de sistemas e APIs. É fácil de ler por humanos e de interpretar por máquinas.
+### Passo 4 — JSON como tipo nativo (vídeo 6.3)
 
-### JSON como Tipo de Dado Nativo no MySQL
-No MySQL, JSON não é apenas um texto, mas um tipo de dado nativo. Isso significa que o banco de dados:
+JSON é um formato leve e padronizado, baseado em chave-valor, para informações estruturadas/semiestruturadas — muito útil em integrações e APIs, fácil para humanos e máquinas. No MySQL, **não é só texto**: é tipo nativo, com validação automática do conteúdo, funções próprias, otimizações internas e integração com SQL tradicional (JOINs, CTEs e agregações).
 
-- **Realiza validação automática do conteúdo JSON.**
-- **Oferece funções próprias para manipulação.**
-- **Possui otimizações internas para desempenho.**
-- **É integrável com o SQL tradicional, permitindo JOINs, CTEs e agregações.**
+**Quando usar JSON:**
 
-### Quando Usar JSON
-O JSON é ideal quando:
+- As informações da entidade variam de formato.
+- Metadados de transações sem alterar a estrutura principal da tabela.
+- Detalhes de comunicação entre sistemas (registros de integração).
+- Dados de origem da operação (tipo de dispositivo etc.).
+- Dados brutos de APIs para armazenar e analisar depois.
+- Configurações específicas por cliente (parametrizações).
 
-- **As informações de uma entidade variam de formato.**
-- **É preciso armazenar metadados de transações sem alterar a estrutura principal da tabela.**
-- **Há necessidade de registrar detalhes de comunicação entre sistemas (registros de integração).**
-- **É preciso guardar dados sobre a origem de operações (tipo de dispositivo, etc.).**
-- **Há dados brutos de APIs que precisam ser armazenados e analisados posteriormente.**
-- **É necessário configurar comportamentos específicos por cliente (parametrizações).**
+Exemplo do curso: coluna JSON em `transacoes` guardando origem, dispositivo, localização e risco — algo como `{"risco": 0, "origem": "computador", "localizacao": {"pais": "BR", "estado": "MG"}}`.
 
-Um exemplo prático é adicionar uma coluna JSON na tabela de transações para guardar detalhes como origem, dispositivo, localização e risco da transação.
-
-### Principais Funções JSON no MySQL
-O MySQL oferece diversas funções para manipular dados JSON:
-
-- **JSON_OBJECT**: Cria um novo objeto JSON ou atualiza um existente.
+**Funções principais:**
 
 ```sql
-JSON_OBJECT(
-    'chave1', 'valor1',
-    'chave2', JSON_OBJECT('subchave', 'subvalor')
-);
-```
+-- Criar objeto JSON (pode aninhar)
+JSON_OBJECT('chave1', 'valor1', 'chave2', JSON_OBJECT('subchave', 'subvalor'));
 
-- **JSON_EXTRACT**: Extrai um valor específico de uma propriedade JSON. O caminho é indicado por $. para a raiz, seguido dos nomes das propriedades.
-
-```sql
+-- Extrair valor pelo caminho ($. = raiz)
 JSON_EXTRACT(detalhes_json, '$.origem');
 JSON_EXTRACT(detalhes_json, '$.localizacao.estado');
+
+-- Atualizar só uma parte
+JSON_SET(detalhes_json, '$.risco', true);
+
+-- Inspecionar
+JSON_KEYS(detalhes_json);                              -- chaves do objeto
+JSON_TYPE(JSON_EXTRACT(detalhes_json, '$.risco'));     -- tipo da propriedade
+JSON_VALID(detalhes_json);                             -- 1 = válido, 0 = inválido
+JSON_ARRAY('PIX', 'TED', 'DOC');                       -- cria array JSON
 ```
 
-- **JSON_SET**: Atualiza apenas partes de um JSON.
-
-```sql
-JSON_SET(
-    detalhes_json,
-    '$.risco', true
-);
-```
-
-- **JSON_KEYS**: Retorna as chaves de um objeto JSON.
-
-```sql
-JSON_KEYS(detalhes_json);
-```
-
-- **JSON_TYPE**: Retorna o tipo de dado de uma propriedade JSON.
-
-```sql
-JSON_TYPE(JSON_EXTRACT(detalhes_json, '$.risco'));
-```
-
-- **JSON_VALID**: Verifica se uma string é um JSON válido (retorna 1 para válido, 0 para inválido).
-
-```sql
-JSON_VALID(detalhes_json);
-```
-
-- **JSON_ARRAY**: Cria um array JSON a partir de uma lista de valores.
-
-```sql
-JSON_ARRAY('item1', 'item2', 'item3');
-```
-
-### Combinando JSON com SQL Tradicional
-É possível combinar dados JSON com outras tabelas usando JOINs e filtrar resultados com base em valores dentro do JSON.
+**Combinando JSON com SQL tradicional** (JOIN + filtro dentro do JSON):
 
 ```sql
 SELECT
@@ -1104,31 +1078,11 @@ JOIN clientes c ON c.id_cliente = ct.id_cliente
 WHERE JSON_EXTRACT(t.detalhes_json, '$.origem') = 'mobile';
 ```
 
-### Indexação em JSON
+### Passo 5 — Indexar JSON via coluna gerada (vídeo 6.4)
 
-#### 1. A Importância dos Índices em Bancos de Dados
+**Por que índice importa:** índice é estrutura auxiliar que acelera a busca — em vez de percorrer todas as linhas (full table scan), o banco localiza os registros relevantes como num índice de livro. Reduz drasticamente o tempo de resposta, é essencial em tabelas grandes e torna `WHERE`, `ORDER BY` e JOINs eficientes. Custos: ocupa disco e torna `INSERT`/`UPDATE`/`DELETE` mais lentos. Crie com critério, focando consultas frequentes.
 
-- **Função Principal**: Índices são estruturas auxiliares que aceleram a busca de informações em tabelas.
-- **Como Funcionam**: Em vez de o banco de dados percorrer todas as linhas (full table scan), o índice permite localizar registros relevantes rapidamente, como um índice de livro.
-- **Benefícios**:
-    - **Reduzem drasticamente o tempo de resposta de consultas.**
-    - **Essenciais para tabelas grandes (milhares/milhões de linhas).**
-    - **Tornam WHERE, ORDER BY e JOINs mais eficientes.**
-- **Custos**:
-    - **Consomem mais espaço em disco.**
-    - **Tornam INSERT, UPDATE e DELETE mais lentos.**
-- **Critério de Uso**: Criar índices com critério, focando em consultas frequentes e evitando o uso desnecessário.
-
-#### 2. Otimizando Consultas JSON com Índices
-
-- **Desafio do JSON_EXTRACT**: Executar JSON_EXTRACT em filtros sem índices exige percorrer toda a tabela, o que é inviável para grandes volumes de dados (ex: transações bancárias).
-- **Estratégia de Indexação**: Não se indexa o JSON completo. Em vez disso, indexam-se colunas geradas a partir de extrações de propriedades específicas do JSON.
-
-#### 3. Criando Colunas Geradas e Índices no MySQL
-
-- **Colunas Geradas (GENERATED ALWAYS AS)**: São colunas físicas na tabela. Seu valor é automaticamente calculado e atualizado a partir de outras colunas (neste caso, de um campo JSON). Não é necessário atualizar manualmente.
-
-**Exemplo de criação**:
+**O problema:** filtrar com `JSON_EXTRACT` sem índice percorre a tabela inteira extraindo o campo linha a linha — inviável em volume bancário. **A estratégia:** não se indexa o JSON completo; indexa-se uma **coluna gerada** a partir da propriedade que você filtra.
 
 ```sql
 ALTER TABLE transacoes
@@ -1136,82 +1090,73 @@ ALTER TABLE transacoes
     GENERATED ALWAYS AS (
         JSON_UNQUOTE(JSON_EXTRACT(detalhes_json, '$.origem'))
     ) STORED;
-```
 
-- **JSON_UNQUOTE**: Remove as aspas duplas que JSON_EXTRACT geralmente retorna.
-
-```sql
--- Exemplo de JSON_EXTRACT com aspas
-SELECT JSON_EXTRACT(detalhes_json, '$.origem') FROM transacoes;
--- Resultado: "mobile"
-
--- Exemplo de JSON_UNQUOTE(JSON_EXTRACT) sem aspas
-SELECT JSON_UNQUOTE(JSON_EXTRACT(detalhes_json, '$.origem')) FROM transacoes;
--- Resultado: mobile
-```
-
-- **Atualização Automática**: Alterar o campo JSON original (detalhes_json) automaticamente atualiza a coluna gerada (origem).
-
-```sql
-UPDATE transacoes
-SET detalhes_json = JSON_SET(detalhes_json, '$.origem', 'ATM')
-WHERE id_transacao = 1;
--- Após o UPDATE, a coluna 'origem' da transação 1 também mudará para 'ATM'.    
-```
-
-- **Criação de Índice na Coluna Gerada**:
-
-```sql
 CREATE INDEX idx_transacoes_origem
 ON transacoes (origem);
 ```
 
-#### 4. Comparando Eficiência de Consultas
-
-- **Consulta Lenta (sem índice direto)**:
+- **Coluna gerada (`GENERATED ALWAYS AS`):** valor calculado e atualizado automaticamente a partir de outras colunas — ninguém atualiza na mão. Alterar o JSON original atualiza a coluna gerada junto.
+- **`JSON_UNQUOTE`:** remove as aspas duplas que o `JSON_EXTRACT` retorna (`"mobile"` → `mobile`).
 
 ```sql
-SELECT *
-FROM transacoes
+-- Lenta: extrai e compara linha a linha
+SELECT * FROM transacoes
 WHERE JSON_UNQUOTE(JSON_EXTRACT(detalhes_json, '$.origem')) = 'ATM';
--- Percorre linha por linha, extraindo e comparando. Extremamente lento em tabelas grandes.
-```
 
-- **Consulta Eficiente (com índice na coluna gerada)**:
-
-```sql
-SELECT *
-FROM transacoes
+-- Eficiente: usa o índice da coluna gerada (mesmo resultado)
+SELECT * FROM transacoes
 WHERE origem = 'ATM';
--- Utiliza o índice criado na coluna 'origem', resultando em busca rápida.
 ```
 
-- **Resultado**: Ambas as consultas retornam o mesmo resultado, mas a segunda é significativamente mais eficiente em termos de desempenho.
+**Boas práticas com JSON:**
 
-#### 5. Boas Práticas com JSON no MySQL
+- JSON **complementa** o modelo relacional, não substitui.
+- Para informação essencial ao negócio, crie coluna normal (integridade e desempenho); JSON fica para o opcional/variável.
+- Sempre indexe (via coluna gerada) campo JSON usado com frequência em filtro.
+- Evite JSONs muito grandes: dificultam leitura, manutenção e desempenho.
+- Use CTEs para organizar consultas JSON complexas, separando extração da lógica principal.
 
-- **Complemento, Não Substituição**: JSON complementa o modelo relacional, não o substitui.
-- **Dados Críticos**: Use JSON para dados críticos, mas crie colunas normais dependentes para informações essenciais ao negócio, garantindo integridade e desempenho.
-- **Atributos Opcionais/Variáveis**: Ideal para dados que mudam de formato ou são opcionais.
-- **Indexação de Filtros**: Sempre indexe campos JSON que são frequentemente usados em filtros, criando colunas dependentes para isso.
-- **Tamanho do JSON**: Evite JSONs muito grandes, pois dificultam leitura, manutenção e afetam o desempenho.
-- **CTEs (Common Table Expressions)**: Use CTEs para organizar consultas JSON complexas, separando a lógica de extração da lógica principal do SQL, tornando o código mais limpo e profissional.
+### Resultado esperado
 
-## Views
-Uma View é uma consulta SQL armazenada no banco de dados. Ela age como uma tabela lógica, mas não armazena dados. A consulta é executada sempre que a View é consultada, funcionando como um atalho para lógicas complexas.
+Você limpa/padroniza texto e valores no SELECT, classifica com `CASE`, trata nulos, calcula períodos e idades de conta, grava e consulta `detalhes_json` e prova com as duas consultas (lenta × indexada) por que a coluna gerada importa.
 
-**Utilidade das Views**
+### Erros comuns
 
-- **Encapsulamento de Lógica**: Concentra regras e joins complexos, simplificando o uso do banco.
-- **Reutilização de SQL**: Evita a reescrita da mesma consulta em relatórios e análises.
-- **Facilidade de Manutenção**: Modificações na lógica são feitas uma única vez na View.
-- **Padronização de Dados**: Usada em engenharia de dados e BI para acelerar análises e reduzir erros.
+- Comparar `JSON_EXTRACT(...) = 'mobile'` esquecendo as aspas do retorno — use `JSON_UNQUOTE` ou o operador `->>` (equivalente).
+- Guardar em JSON o que é coluna de negócio (valor, data, status): perde integridade, tipo e índice simples.
+- Filtrar data com `WHERE YEAR(data_transacao) = 2025` em tabela grande: função na coluna impede índice (Aula 08 mostra a reescrita).
+- Formatar data/número com `DATE_FORMAT`/`FORMAT` e depois tentar ordenar/agregar pelo texto formatado.
+- `CASE` sem `ELSE`: valores fora das condições viram `NULL` silenciosamente.
 
-**Criação de Views**
+### Checklist
 
-A criação de uma View segue a sintaxe `CREATE VIEW nome_da_view AS SELECT ....` É uma convenção iniciar o nome da View com `VW_`.
+- [ ] Sei as funções de texto (`UCASE`/`LCASE`, `TRIM`, `SUBSTRING`, `REPLACE`, `CONCAT`).
+- [ ] Sei `ROUND`/`CEIL`/`FLOOR`/`FORMAT`, `CASE`, `IFNULL` e `NULLIF`.
+- [ ] Sei `NOW`/`CURDATE`/`DATE_ADD`/`DATE_SUB`/`DATEDIFF`/`TIMESTAMPDIFF`/`DATE_FORMAT`.
+- [ ] Sei criar, extrair e atualizar JSON e indexar propriedade via coluna gerada.
 
-**Exemplo de Criação**:
+---
+
+## Aula 07 · Views, Stored Functions, Generated Columns e Strict Mode
+
+### Objetivo
+
+Encapsular lógica reutilizável dentro do banco: consultas nomeadas (views), regras pequenas como função (stored functions), valores derivados automáticos (generated columns) e o comportamento do MySQL diante de dado inválido (strict mode).
+
+### Antes de começar
+
+- Aulas 03 (JOIN) e 06 (JSON/coluna gerada `origem`, usada pela view) concluídas.
+- Arquivos: `Views-Procedures-GeneratedColumns-StrictMode/5572 - Vídeo 7.1` a `7.4`.
+
+> ⚠️ Verificar na Alura: a pasta se chama "Views-Procedures-...", mas os arquivos e as anotações tratam de **Stored Functions**, não de stored procedures. Confirmar se procedures aparecem em algum vídeo/exercício fora da pasta.
+
+### Passo 1 — Views: consulta armazenada como tabela lógica (vídeo 7.1)
+
+View é uma consulta SQL armazenada no banco. Age como tabela lógica, mas **não armazena dados**: a consulta executa toda vez que a view é consultada — um atalho para lógica complexa.
+
+**Utilidade:** encapsulamento de lógica (regras e joins complexos num lugar só); reutilização de SQL em relatórios e análises; manutenção num único ponto; padronização de dados para engenharia de dados e BI, acelerando análises e reduzindo erros.
+
+**Criação:** `CREATE VIEW nome_da_view AS SELECT ...` — convenção: nome começando com `vw_`.
 
 ```sql
 CREATE VIEW vw_transacoes_normalizadas AS
@@ -1227,15 +1172,8 @@ SELECT
 FROM transacoes t
 JOIN contas ct ON ct.id_conta = t.id_conta
 JOIN clientes c ON c.id_cliente = ct.id_cliente;
-```
 
-**Utilizando Views**
-
-Após criada, uma View é consultada como uma tabela. Todos os comandos aplicáveis a tabelas `(SELECT, WHERE, ORDER BY, GROUP BY, LIMIT, JOIN)` podem ser usados em Views.
-
-**Exemplo de Consulta**:
-
-```sql
+-- Consultar view é como consultar tabela (SELECT, WHERE, ORDER BY, GROUP BY, LIMIT, JOIN)
 SELECT *
 FROM vw_transacoes_normalizadas
 WHERE origem = 'mobile'
@@ -1243,7 +1181,7 @@ ORDER BY data_transacao DESC
 LIMIT 10;
 ```
 
-**Exemplo de View com Agregação**:
+View com agregação (consolidação cliente + contas):
 
 ```sql
 CREATE VIEW vw_clientes_contas AS
@@ -1255,56 +1193,31 @@ SELECT
 FROM clientes c
 LEFT JOIN contas ct ON ct.id_cliente = c.id_cliente
 GROUP BY c.id_cliente, c.nome;
+
+SELECT * FROM vw_clientes_contas WHERE saldo_total > 10000;
 ```
 
-**Consulta na View Agregada**:
+> No arquivo do vídeo 7.1 a consulta final usa `saldo_total < 10000`; nas anotações, `> 10000`. As duas são válidas — muda só a pergunta (quem tem pouco × quem tem muito saldo).
 
-```sql
-SELECT *
-FROM vw_clientes_contas
-WHERE saldo_total > 10000;
-```
+**O que views NÃO são:**
 
-**O que Views Não São**
+- Não armazenam dados — são só definições de consulta.
+- Não melhoram desempenho automaticamente — a eficiência depende do SQL subjacente e dos índices das tabelas base.
+- Não substituem indexação — índices ficam nas tabelas originais.
+- Não são views materializadas — o MySQL não suporta view materializada nativamente; a consulta roda a cada acesso.
 
-- **Não armazenam dados**: São apenas definições de consulta.
-- **Não melhoram o desempenho automaticamente**: A eficiência depende do SQL subjacente e dos índices das tabelas base.
-- **Não substituem a indexação**: Índices devem estar nas tabelas originais.
-- **Não são Views Materializadas no MySQL**: O MySQL não suporta Views materializadas nativamente; a consulta é executada a cada vez.
+### Passo 2 — Stored Functions: regra pequena e reutilizável (vídeo 7.2)
 
+Funções armazenadas encapsulam regras de negócio e lógica diretamente no banco, padronizando operações repetidas com consistência e reusabilidade.
 
-## Stored Functions
-As funções armazenadas no MySQL são uma extensão da linguagem SQL que permite encapsular regras de negócio e lógica complexa diretamente no banco de dados. Elas são ideais para padronizar operações que se repetem, garantindo consistência e reusabilidade.
+**Características:**
 
-**Características Essenciais:**
+- **Retorno único:** sempre devolve um único valor.
+- **Integração com SQL:** usa-se dentro do `SELECT` como função nativa.
+- **Lógica complexa:** combina SQL com estruturas de controle (laços etc. — não detalhados na aula, mas a linguagem permite).
+- **Padronização:** todo mundo aplica a mesma lógica de cálculo/classificação.
 
-- **Retorno Único**: Uma função armazenada sempre devolve um único valor.
-- **Integração com SQL**: Podem ser utilizadas dentro de comandos SELECT como funções nativas.
-- **Lógica Complexa**: Permitem combinar comandos SQL com estruturas de controle (como laços de repetição, embora não explicitamente detalhados na aula, a extensão da linguagem SQL do MySQL permite isso).
-- **Padronização**: Evitam a repetição de código e garantem que todos os usuários apliquem a mesma lógica para um determinado cálculo ou classificação.
-
-**Criação de Funções Armazenadas**
-A criação de uma função armazenada envolve a definição de um delimitador temporário, o comando CREATE FUNCTION, o nome da função, seus parâmetros, o tipo de retorno e a lógica interna.
-
-**Sintaxe Básica:**
-
-```sql
-DELIMITER $$
-
-CREATE FUNCTION nome_da_funcao(parametro TIPO)
-RETURNS TIPO_RETORNO
-DETERMINISTIC -- Opcional, indica que o resultado é sempre o mesmo para os mesmos inputs
-BEGIN
-    -- Lógica da função
-    RETURN valor_calculado;
-END$$
-
-DELIMITER ;
-```
-
-**Exemplo 1: Classificação de Transações**
-
-Uma função pode classificar transações financeiras em categorias como "BAIXA", "MEDIA" ou "ALTA" com base em seu valor.
+**Criação:** exige delimitador temporário (o corpo tem `;` internos), `CREATE FUNCTION`, parâmetros, tipo de retorno e lógica.
 
 ```sql
 DELIMITER $$
@@ -1321,21 +1234,12 @@ BEGIN
 END$$
 
 DELIMITER ;
-```
 
-**Aplicação em Consulta:**
-
-```sql
-SELECT
-    id_transacao,
-    valor,
-    fn_categoria_transacao(valor) AS categoria
+SELECT id_transacao, valor, fn_categoria_transacao(valor) AS categoria
 FROM transacoes;
 ```
 
-**Exemplo 2: Normalização de Texto**
-
-Outra aplicação comum é a normalização de textos, como converter para maiúsculas e remover espaços extras.
+Segundo exemplo — normalização de texto:
 
 ```sql
 DELIMITER $$
@@ -1348,44 +1252,32 @@ BEGIN
 END$$
 
 DELIMITER ;
-```
 
-**Aplicação em Consulta:**
-
-```sql
-SELECT
-    id_transacao,
-    descricao,
-    fn_normaliza_texto(descricao) AS descricao_normalizada
+SELECT id_transacao, descricao,
+       fn_normaliza_texto(descricao) AS descricao_normalizada
 FROM transacoes;
 ```
 
-**Boas Práticas**
+**Boas práticas:**
 
-Para garantir o bom desempenho e a manutenção das funções armazenadas:
+- Regras pequenas e bem definidas; função é para lógica simples e reutilizável.
+- Evitar lógica pesada: função executa linha a linha e pode degradar o desempenho.
+- Marcar `DETERMINISTIC` quando o resultado é sempre o mesmo para os mesmos parâmetros — ajuda o otimizador.
+- Para lógica de negócio extensa, prefira CTEs a funções armazenadas.
+- Cuidado com grandes volumes: nada de função abusiva em SELECT de milhões de linhas.
 
-- **Regras Pequenas e Definidas**: Use funções para encapsular lógicas simples e reutilizáveis.
-- **Evitar Lógica Pesada**: Funções com muita complexidade podem degradar o desempenho, pois são executadas linha a linha em consultas.
-- **DETERMINISTIC**: Sempre que uma função retornar o mesmo resultado para os mesmos parâmetros de entrada, marque-a como `DETERMINISTIC`. Isso auxilia o otimizador do MySQL.
-- **Alternativas para Lógica Grande**: Para lógicas de negócio muito extensas, prefira o uso de CTEs (Common Table Expressions) em vez de funções armazenadas.
-- **Cuidado com Grandes Volumes**: Evite o abuso de funções em SELECTs que processam milhões de linhas.
+### Passo 3 — Generated Columns: valor derivado automático (vídeo 7.3)
 
-## Generated Columns
+Generated columns fazem o banco calcular e manter valores a partir de outras colunas da mesma tabela — centraliza a lógica, garante consistência e elimina cálculo repetido na aplicação.
 
-As Generated Columns são um recurso poderoso no MySQL que permite ao banco de dados calcular e armazenar valores de colunas automaticamente, com base em outras colunas da mesma tabela. Isso centraliza a lógica de cálculo no banco, garantindo consistência e eliminando a necessidade de a aplicação realizar esses cálculos repetidamente.
+**Dois tipos:**
 
-**Tipos de Generated Columns**
-Existem dois tipos principais, cada um com suas características:
+- **Virtual:** calculada dinamicamente a cada leitura; não ocupa disco.
+- **Stored:** calculada e gravada fisicamente no `INSERT`/`UPDATE`; ocupa disco, mas pode ser indexada — crucial para filtrar pela coluna. Em cenário financeiro, que exige previsibilidade e performance, a **Stored** é geralmente a preferida.
 
-- **Virtual**: Calculada dinamicamente a cada leitura. Não ocupa espaço em disco, mas não pode ser indexada. Ideal para cálculos que não são frequentemente filtrados.
-- **Storage**: Calculada e armazenada fisicamente no momento do INSERT ou UPDATE. Ocupa espaço em disco, mas pode ser indexada, o que é crucial para melhorar o desempenho de consultas que filtram por essa coluna. Em cenários que exigem previsibilidade e performance, como em bancos de dados financeiros, a Storage é geralmente a preferida.
+> Correção às anotações originais: elas diziam que coluna virtual "não pode ser indexada". No MySQL, coluna gerada **virtual também pode ser indexada** (o índice materializa os valores). A escolha virtual × stored é mais sobre custo de escrita/espaço × custo de leitura do que sobre poder ou não indexar.
 
-**Exemplos Práticos**
-A criação de Generated Columns envolve a cláusula GENERATED ALWAYS AS seguida da expressão de cálculo e, opcionalmente, STORED para o tipo Storage.
-
-1. **Coluna valor_nominal para transações**:
-
-Para ajustar o valor de transações para ser positivo em créditos e negativo em débitos, pode-se usar uma Generated Column com uma estrutura CASE:
+**Exemplo 1 — `valor_nominal`:** crédito positivo, débito negativo.
 
 ```sql
 ALTER TABLE transacoes
@@ -1396,20 +1288,12 @@ GENERATED ALWAYS AS (
         WHEN tipo = 'DEBITO' THEN -valor
         ELSE 0
     END
-) STORED;   
+) STORED;
 ```
 
-Após a execução, uma consulta como `SELECT tipo, valor, valor_nominal FROM transacoes LIMIT 5;` mostraria:
+`SELECT tipo, valor, valor_nominal FROM transacoes LIMIT 5;` mostra, por exemplo: CREDITO 100.00 → 100.00; DEBITO 50.00 → -50.00; CREDITO 200.00 → 200.00.
 
-| tipo | valor | valor_nominal |
-|------|-------|---------------|
-| CREDITO | 100.00 | 100.00 |
-| DEBITO | 50.00 | -50.00 |
-| CREDITO | 200.00 | 200.00 |
-
-2. **Coluna ano_transacao para extrair o ano**:
-
-Para extrair o ano de uma coluna de data, a função YEAR() é útil:
+**Exemplo 2 — `ano_transacao`:** extrai o ano da data.
 
 ```sql
 ALTER TABLE transacoes
@@ -1417,179 +1301,332 @@ ADD COLUMN ano_transacao INT
 GENERATED ALWAYS AS (YEAR(data_transacao)) STORED;
 ```
 
-Uma consulta como `SELECT data_transacao, ano_transacao FROM transacoes LIMIT 5;` resultaria em:
+`SELECT data_transacao, ano_transacao FROM transacoes LIMIT 5;` mostra 2023-01-15 → 2023, 2022-11-20 → 2022, 2023-03-01 → 2023. Com índice nessa coluna, filtrar por ano vira busca indexada em vez de `WHERE YEAR(...)` (Aula 08).
 
-| data_transacao | ano_transacao |
-|:------------- | :------------ |
-| 2023-01-15 | 2023 |
-| 2022-11-20 | 2022 |
-| 2023-03-01 | 2023 |
+**Exemplo 3 — extração de JSON:** a coluna `origem` da Aula 06 (no arquivo 7.3 ela aparece como "não executar", porque já foi criada no 6.4) + índice `idx_transacoes_origem`.
 
-3. **Extração de dados de JSON**:
+**Quando usar generated columns:** valores derivados de outros campos (evita redundância e erro); cálculos repetitivos centralizados; necessidade de indexar resultado de cálculo/extração; extração de JSON; centralização de regra de negócio consistente em todo o banco.
 
-Generated Columns são excelentes para extrair e indexar informações de campos JSON, como a propriedade origem de um detalhes_json:
+### Passo 4 — Strict Mode: o que acontece com dado inválido (vídeo 7.4)
+
+> Este passo foi reconstruído a partir do arquivo de comandos do vídeo 7.4 — as anotações originais não tinham seção de strict mode.
+
+O experimento do vídeo: consultar o modo da sessão, tentar inserir transação com `valor = 'ABC'` (texto numa coluna numérica) e observar o comportamento; depois inserir valor válido dentro de transação com `ROLLBACK`, inserir de verdade e conferir com `SHOW TABLE STATUS`.
 
 ```sql
-ALTER TABLE transacoes
-ADD COLUMN origem VARCHAR(20)
-GENERATED ALWAYS AS (
-    JSON_UNQUOTE(JSON_EXTRACT(detalhes_json, '$.origem'))
-) STORED;
+SELECT @@sql_mode;
+
+-- O teste central: valor inválido para a coluna numérica
+INSERT INTO suprema_bank.transacoes
+    (id_conta, tipo, descricao, valor, detalhes_json)
+VALUES
+    (1, 'CREDITO', 'Transferência PIX enviada', 'ABC',
+     '{"risco": true, "origem": "ATM", "localizacao": {"pais": "BR", "estado": "SP"}}');
+
+SHOW TABLE STATUS WHERE name = 'transacoes';
 ```
 
-Essa coluna pode então ser indexada, permitindo buscas rápidas em dados JSON sem a necessidade de percorrer toda a tabela.
+Com **strict mode** ligado (padrão no MySQL 8, `STRICT_TRANS_TABLES` no `@@sql_mode`), esse INSERT é **rejeitado com erro** em vez de gravar `0` silenciosamente com um warning. Sem strict mode, o MySQL "ajusta" o dado inválido (trunca, zera) e segue — comportamento perigoso em sistema financeiro, porque o erro vira dado errado gravado.
 
-**Quando usar Generated Columns**
+> ⚠️ Verificar na Alura: a explicação oficial do vídeo 7.4 sobre strict mode (quais modos foram citados, se houve `SET sql_mode` desligando o strict para comparar e a leitura do `SHOW TABLE STATUS` — ex.: `Auto_increment` avançando mesmo após `ROLLBACK`, outro efeito visível no roteiro de comandos).
 
-- **Valores Derivados**: Quando um valor pode ser calculado a partir de outros campos, evitando redundância e erros.
-- **Cálculos Repetitivos**: Centraliza a lógica de cálculo, simplificando consultas.
-- **Indexação Necessária**: Permite indexar resultados de cálculos ou extrações, melhorando o desempenho de filtros.
-- **Extração de JSON**: A melhor forma de extrair e indexar dados importantes de campos JSON.
-- **Centralização de Regras**: Garante que as regras de negócio sejam aplicadas de forma consistente em todo o banco de dados.
+### Resultado esperado
 
-# Fundamentos do Otimizador de Consultas e Análise de Desempenho
+Views criadas e consultadas como tabela, duas funções reutilizáveis funcionando no SELECT, colunas geradas `valor_nominal`/`ano_transacao` calculando sozinhas e clareza sobre por que strict mode ligado protege o banco financeiro.
 
-## Otimizador de Consultas (Query Optimizer)
+### Erros comuns
 
-O MySQL não executa um SELECT imediatamente. Primeiramente, ele constrói um plano de execução. Este plano define a ordem de acesso às tabelas, quais índices serão utilizados e como filtros e joins serão aplicados. O objetivo é encontrar o caminho mais eficiente.
+- Esperar que view "guarde" resultado ou acelere consulta sozinha — ela só guarda a consulta.
+- Criar função sem trocar o `DELIMITER`: o cliente corta o comando no primeiro `;` interno e dá erro de sintaxe.
+- Função pesada chamada para milhões de linhas sem medir impacto.
+- Tentar `UPDATE` direto numa coluna gerada: ela é calculada, só muda mudando as colunas de origem.
+- Recriar a coluna `origem`/índice que já existe (erro de duplicidade) ao rodar os arquivos 6.4 e 7.3 em sequência.
+- Desligar strict mode para "fazer o INSERT passar": você troca erro visível por dado corrompido silencioso.
 
-- **Uso de Estatísticas**: O otimizador baseia suas decisões em estatísticas coletadas periodicamente e armazenadas. Ele não verifica o tamanho real da tabela no momento da consulta. Se as estatísticas estiverem desatualizadas, o plano de execução pode ser ineficiente.
+### Checklist
 
-## Comando EXPLAIN: Desvendando o Plano de Execução
+- [ ] Crio e consulto views, sabendo o que elas não fazem.
+- [ ] Crio stored function com `DELIMITER` e `DETERMINISTIC` e uso no SELECT.
+- [ ] Sei virtual × stored e crio coluna gerada indexável.
+- [ ] Sei consultar `@@sql_mode` e o efeito do strict mode em dado inválido.
 
-O comando EXPLAIN é fundamental para entender como o MySQL planeja executar uma consulta. Ele revela o "caminho" escolhido, permitindo identificar gargalos e antecipar problemas de desempenho.
+---
 
-**Sintaxe:**
+## Aula 08 · Otimizador de consultas, EXPLAIN e performance
+
+### Objetivo
+
+Entender como o MySQL decide **como** executar uma consulta, ler o plano com `EXPLAIN` (inclusive `FORMAT=JSON`), reconhecer o full table scan e corrigir a consulta — com índice ou reescrita — validando o ganho no plano.
+
+### Antes de começar
+
+- Banco populado com volume (o dump grande da Aula 06, `Data_JSON/5572 - Vídeo 6.3 - DumpDB.sql`, é o que dá massa para o plano fazer sentido).
+- Arquivos: `Otimizador de consulta/5572 - Vídeo 8.2` (análise) e `5772 - Vídeo 8.3` (criar/remover índices e reanalisar — repare que o nome do arquivo começa com 5772, provável erro de digitação para 5572).
+- Esta aula também incorpora o arquivo `Boas práticas para performance no MySQL.md` da pasta, no Passo 5.
+
+> ⚠️ Verificar na Alura: o conteúdo do vídeo 8.1 (sem arquivo na pasta) — pelas anotações, é a introdução ao otimizador do Passo 1.
+
+### Passo 1 — O otimizador de consultas (Query Optimizer)
+
+O MySQL não executa um `SELECT` imediatamente: primeiro constrói um **plano de execução** — ordem de acesso às tabelas, índices utilizados, como filtros e joins serão aplicados — buscando o caminho mais eficiente.
+
+- **Uso de estatísticas:** o otimizador decide com base em estatísticas coletadas periodicamente e armazenadas; ele não verifica o tamanho real da tabela no momento da consulta. Estatística desatualizada pode gerar plano ineficiente.
+
+### Passo 2 — EXPLAIN: desvendar o plano (vídeo 8.2)
 
 ```sql
 EXPLAIN SELECT coluna1, coluna2 FROM tabela WHERE condicao;
 ```
 
-**Indicadores Chave do EXPLAIN**
+**Indicadores-chave do resultado:**
 
-Ao analisar o resultado do EXPLAIN, observe os seguintes indicadores:
+- **TYPE** — tipo de acesso aos dados. Pior: `ALL` (leitura completa da tabela). Melhor: `CONST`, `EQ_REF` (acesso direto e eficiente via índice).
+- **KEY** — o índice que o MySQL escolheu usar. Vazio = nenhum índice utilizado.
+- **POSSIBLE_KEYS** — índices que o MySQL considerou usar.
+- **ROWS** — estimativa de linhas que serão lidas.
+- **FILTERED** — percentual estimado de linhas filtradas após a leitura.
+- **EXTRA** — informações adicionais cruciais:
+  - `USING INDEX` — consulta respondida só pelo índice, sem acessar a tabela (ótimo desempenho).
+  - `USING TEMPORARY` — precisou de tabela temporária (custo de memória/disco; comum em `GROUP BY`, `DISTINCT`, `ORDER BY` complexos).
+  - `USING FILESORT` — precisou ordenar fora do índice (sinal de gargalo, especialmente com `ORDER BY`/`GROUP BY`).
 
-- **TYPE**: Tipo de acesso aos dados.
-    - **Pior**: ALL (leitura completa da tabela).
-    - **Melhor**: CONST, EQ_REF (acesso direto e eficiente via índice).
-- **KEY**: O índice que o MySQL escolheu usar. Se estiver vazio, nenhum índice foi utilizado.
-- **POSSIBLE_KEYS**: Lista de índices que o MySQL considerou usar.
-- **ROWS**: Estimativa do número de linhas que serão lidas.
-- **FILTERED**: Percentual estimado de linhas que serão filtradas após a leitura.
-- **EXTRA**: Informações adicionais cruciais.
-    - **USING INDEX**: A consulta foi respondida usando apenas o índice, sem acessar a tabela (ótimo desempenho).
-    - **USING TEMPORARY**: O MySQL precisou criar uma tabela temporária (pode indicar custo de memória/disco, comum em GROUP BY, DISTINCT, ORDER BY complexos).
-    - **USING FILESORT**: O MySQL precisou ordenar os dados fora do índice (sinal de gargalo, especialmente com ORDER BY ou GROUP BY).
+### Passo 3 — O inimigo: FULL TABLE SCAN
 
-## O Inimigo do Desempenho: FULL TABLE SCAN
+> No `EXPLAIN`, o sinal é `TYPE = ALL`: o MySQL lerá **todas** as linhas da tabela para encontrar os registros. É um alerta vermelho de performance.
 
-> A frase `FULL TABLE SCAN` no `EXPLAIN` é um alerta vermelho. Significa que o MySQL lerá todas as linhas da tabela para encontrar os registros.
+**Causas comuns:**
 
-**Causas Comuns:**
+- Ausência de índice adequado na coluna do `WHERE`.
+- Função aplicada direto na coluna indexada no `WHERE` (ex.: `WHERE FUNCAO(coluna) = 'valor'`).
+- Filtro pouco seletivo, em que o otimizador julga escanear a tabela inteira mais eficiente que usar índice.
 
-- Ausência de um índice adequado na coluna do WHERE.
-- Aplicação de funções diretamente na coluna indexada no WHERE (ex: `WHERE FUNCAO(coluna) = 'valor'`).
-- Filtros pouco seletivos, onde o otimizador decide que escanear a tabela inteira é mais eficiente.
+**Como o EXPLAIN guia a otimização:** verificar o uso de índices (`KEY`); analisar o `TYPE` de acesso; identificar `USING FILESORT`/`USING TEMPORARY`; avaliar se o plano faz sentido para o objetivo da consulta; ajustar o SQL para aproveitar índices existentes ou criar novos.
 
-## Melhorando Consultas com EXPLAIN
+**Por que performance importa em instituição financeira:** milhões de transações contínuas; dashboards e relatórios em tempo real; auditorias e relatórios regulatórios com prazos rígidos; cálculo de risco e conformidade; processos batch noturnos com janela de tempo limitada. Desempenho não é luxo, é requisito operacional crítico.
 
-O EXPLAIN guia a análise para otimização:
+### Passo 4 — Lendo o plano em JSON e testando índices (vídeos 8.2 e 8.3)
 
-- **Verificar o uso de índices (KEY).**
-- **Analisar o TYPE de acesso.**
-- **Identificar a presença de USING FILESORT ou USING TEMPORARY.**
-- **Avaliar se o plano de execução faz sentido para o objetivo da consulta.**
-- **Ajustar o SQL para aproveitar melhor os índices existentes ou criar novos.**
+`EXPLAIN FORMAT=JSON` detalha o plano e ajuda a identificar gargalos:
 
-## Importância do Desempenho em Instituições Financeiras
+- **QueryBlock / SelectId** — blocos da consulta; `SelectId = 1` geralmente é consulta simples, sem subconsultas/joins complexos.
+- **TableName** — tabelas envolvidas.
+- **AccessType** — como o MySQL acessa as linhas: `ALL` = full table scan (alerta); `REF` = uso de índice para achar linhas correspondentes.
+- **RowsExaminedPerScan** — estimativa de linhas lidas.
+- **RowsProducedPerJoin** — linhas resultantes após os filtros.
+- **Filtered** — percentual que passa pelo filtro; baixo = trabalho desperdiçado.
+- **UsedColumns** — colunas selecionadas; `SELECT *` aumenta o I/O.
+- **AttachedCondition** — filtro do `WHERE` aplicado.
+- **query_cost** — estimativa interna de custo total, sem unidade; serve para comparar planos entre si.
 
-Em ambientes como bancos, o desempenho não é um luxo, mas um requisito operacional crítico devido a:
-
-- **Milhões de transações contínuas.**
-- **Dashboards e relatórios em tempo real.**
-- **Auditorias e relatórios regulatórios com prazos rígidos.**
-- **Cálculo de risco e conformidade.**
-- **Processos batch noturnos com janelas de tempo limitadas.**
-
-## Lendo um plano de execução
-
-A ferramenta `EXPLAIN FORMAT=JSON` é essencial para entender como o MySQL processa as consultas, permitindo identificar gargalos de performance. O resultado em JSON detalha o plano de execução, revelando informações cruciais sobre o acesso aos dados.
-
-### Fundamentos do Plano de Execução
-
-- **QueryBlock e SelectId**: Indicam blocos de consulta. Um `SelectId` igual a 1 geralmente significa uma consulta simples, sem subconsultas ou joins complexos.
-- **TableName**: Mostra as tabelas envolvidas na consulta.
-- **AccessType**: Descreve como o MySQL acessa as linhas da tabela.
-- **ALL**: Indica um Full Table Scan, ou seja, a leitura de todas as linhas da tabela. É um sinal de alerta para performance.
-- **REF**: Sugere o uso de um índice para encontrar linhas correspondentes.
-- **RowsExaminedPerScan**: Estimativa do número de linhas que o MySQL lerá.
-- **RowsProducedPerJoin**: Número de linhas resultantes após a aplicação de filtros.
-- **Filtered**: Percentual de linhas que passam pelo filtro. Um baixo percentual indica trabalho desperdiçado.
-- **UsedColumns**: Lista as colunas selecionadas. `SELECT *` aumenta o I/O.
-- **AttachedCondition**: Exibe o filtro aplicado na cláusula WHERE.
-- **query_cost**: Um valor interno do MySQL que estima o custo total da consulta. Não possui unidade de medida e é útil para comparar a performance entre diferentes planos de execução.
-
-**Consultas com JOINs**
+**Consultas com JOINs:**
 
 ```sql
 EXPLAIN FORMAT=JSON
-SELECT
-    c.nome,
-    ct.numero_conta,
-    t.valor,
-    t.data_transacao
+SELECT c.nome, ct.numero_conta, t.valor, t.data_transacao
 FROM clientes c
 JOIN contas ct ON ct.id_cliente = c.id_cliente
 JOIN transacoes t ON t.id_conta = ct.id_conta
 WHERE c.status = 'ATIVO';
 ```
 
-**Observações**:
+- O array `nested_loop` do JSON detalha o processamento de cada tabela do JOIN (nas anotações originais estava grafado "NEARTH LOOPING").
+- A ordem das tabelas no JOIN influencia a ordem de processamento.
+- Índices (PKs e FKs) são cruciais para acesso eficiente no JOIN (`AccessType REF`).
+- Full table scan na primeira tabela do JOIN pode elevar muito o `query_cost`.
 
-- **NEARTH LOOPING**: Um array no JSON que detalha o processamento de cada tabela envolvida no JOIN.
-- **A ordem das tabelas no JOIN influencia a ordem de processamento**.
-- **O uso de índices (chaves primárias e estrangeiras) é crucial para otimizar o acesso às tabelas em um JOIN (`AccessType REF`)**.
-- **Um Full Table Scan na primeira tabela do JOIN pode elevar significativamente o `query_cost`**.
-
-**Consultas com GROUP BY**
+**Consultas com GROUP BY:**
 
 ```sql
 EXPLAIN FORMAT=JSON
-SELECT
-    ct.id_agencia,
-    COUNT(*) AS total_contas
+SELECT ct.id_agencia, COUNT(*) AS total_contas
 FROM contas ct
 GROUP BY ct.id_agencia;
 ```
 
-**Observações**:
+- `grouping_operation` indica a operação de agrupamento.
+- `using_filesort: false` é bom sinal: não precisou de tabela temporária para agrupar.
+- `using_index: true`: agrupamento otimizado por índice (geralmente o da FK), com `query_cost` baixo.
 
-- **GROUPING OPERATION**: Indica uma operação de agrupamento.
-- **USING FILE SORT FALSE**: Bom sinal, significa que não foi necessária uma tabela temporária para agrupar.
-- **USING INDEX TRUE**: O agrupamento foi otimizado pelo uso de um índice (geralmente de chave estrangeira), resultando em baixo `query_cost`.
-
-**Consultas com ORDER BY**
+**Consultas com ORDER BY:**
 
 ```sql
 EXPLAIN FORMAT=JSON
-SELECT
-    id_transacao,
-    valor,
-    data_transacao
+SELECT id_transacao, valor, data_transacao
 FROM transacoes
 ORDER BY data_transacao DESC;
 ```
 
-**Observações**:
+- `ordering_operation` indica a operação de ordenação.
+- `using_filesort: true` é mau sinal: leu todas as linhas e usou tabela temporária para ordenar, por não haver índice na coluna de ordenação.
+- Resulta em `query_cost` elevado — geralmente o pior cenário de performance.
 
-- **ORDER IN OPERATION**: Indica uma operação de ordenação.
-- **USING FILE SORT TRUE**: Mau sinal, significa que o MySQL precisou ler todas as linhas e usar uma tabela temporária para ordenar, pois não havia índice na coluna de ordenação.
-- **Resulta em um `query_cost` elevado, sendo geralmente o pior cenário de performance**.
+**O ciclo de otimização do vídeo 8.3** — para cada consulta problemática: criar o índice, rodar o `EXPLAIN` de novo, comparar o plano e remover o índice para repetir o experimento:
 
-**Pontos Chave para Análise de Performance**
+```sql
+-- 1) Filtro por valor
+CREATE INDEX idx_transacoes_valor ON transacoes (valor);
+EXPLAIN FORMAT=JSON SELECT * FROM transacoes WHERE valor > 500;
+DROP INDEX idx_transacoes_valor ON transacoes;
 
-- **Uso de Índices**: O MySQL está utilizando índices ou realizando Full Table Scans?
-- **Tipo de Acesso**: O `AccessType` é coerente com o volume de dados e os filtros?
-- **Linhas Estimadas**: Quantas linhas o MySQL estima ler (`RowsExaminedPerScan`)? Um número alto indica maior custo.
-- **FILE SORTS e Tabelas Temporárias**: Há indicações de `USING FILE SORT TRUE` ou uso de tabelas temporárias para ordenação/agrupamento? Isso aponta para gargalos.
-- **Escalabilidade**: O plano de execução será performático à medida que o volume de dados cresce? O `EXPLAIN` fornece uma estimativa baseada nas estatísticas atuais.
+-- 2) Filtro por data
+CREATE INDEX idx_transacoes_data ON transacoes (data_transacao);
+EXPLAIN FORMAT=JSON SELECT * FROM transacoes WHERE data_transacao >= '2025-01-01';
+DROP INDEX idx_transacoes_data ON transacoes;
+
+-- 3) Filtro do JOIN (status do cliente)
+CREATE INDEX idx_clientes_status ON clientes (status);
+-- (repetir o EXPLAIN do JOIN do Passo 4)
+DROP INDEX idx_clientes_status ON clientes;
+
+-- 4) ORDER BY: índice composto "de cobertura" (data + colunas do SELECT)
+CREATE INDEX idx_transacoes_data_cover
+ON transacoes (data_transacao DESC, id_transacao, valor);
+EXPLAIN FORMAT=JSON
+SELECT id_transacao, valor, data_transacao
+FROM transacoes
+ORDER BY data_transacao DESC;
+DROP INDEX idx_transacoes_data_cover ON transacoes;
+```
+
+O índice 4 é o mais instrutivo: ele cobre a ordenação **e** as colunas selecionadas, então o MySQL responde só pelo índice (`USING INDEX`), sem filesort e sem acessar a tabela.
+
+**Pontos-chave da análise de performance:** o MySQL usa índices ou faz full table scan? O `AccessType` é coerente com volume e filtros? Quantas linhas estima ler (`RowsExaminedPerScan`)? Há filesort/tabela temporária? O plano continua performático quando o volume cresce (a estimativa se baseia nas estatísticas atuais)?
+
+### Passo 5 — Boas práticas para consultas rápidas
+
+> Conteúdo incorporado do arquivo `Boas práticas para performance no MySQL.md` da pasta.
+
+**Fundamento:** a base de consulta eficiente é bom índice. Colunas em filtros (`WHERE`), junções (`JOIN`), ordenações (`ORDER BY`) e agrupamentos (`GROUP BY`) devem ser indexadas. PKs e FKs já garantem índices. O `EXPLAIN` valida o impacto.
+
+**Otimizando filtros** — função na coluna filtrada impede o uso do índice:
+
+```sql
+-- Ruim:
+WHERE YEAR(data_transacao) = 2025
+-- Bom:
+WHERE data_transacao >= '2025-01-01' AND data_transacao < '2026-01-01'
+```
+
+**Seleção de dados** — especifique colunas; `SELECT *` custa I/O e memória:
+
+```sql
+-- Ruim:
+SELECT * FROM transacoes WHERE valor > 500;
+-- Bom:
+SELECT id_transacao, valor, data_transacao FROM transacoes WHERE valor > 500;
+```
+
+**Planejamento de JOINs** — comece pela tabela que mais reduz o volume, especialmente se o filtro principal está nela; índice nas colunas de JOIN é mandatório:
+
+```sql
+FROM clientes c
+JOIN contas ct ON ct.id_cliente = c.id_cliente
+JOIN transacoes t ON t.id_conta = ct.id_conta
+WHERE c.status = 'ATIVO';
+```
+
+**Agrupamentos e ordenações** — `GROUP BY`/`ORDER BY` são gargalos potenciais: crie índice nas colunas de agrupar/ordenar; `ORDER BY` + `LIMIT` reduz ainda mais a saída:
+
+```sql
+ORDER BY data_transacao LIMIT 100
+```
+
+**Evitando subconsultas desnecessárias** — muitas viram `JOIN` mais eficiente, que usa índice:
+
+```sql
+-- Ruim (subconsulta):
+SELECT ct.* FROM contas ct
+WHERE ct.id_cliente IN (SELECT c.id_cliente FROM clientes c WHERE c.status = 'ATIVO');
+-- Bom (JOIN):
+SELECT ct.*
+FROM contas ct
+JOIN clientes c ON c.id_cliente = ct.id_cliente
+WHERE c.status = 'ATIVO';
+```
+
+**Gestão de transações** — transações curtas evitam bloqueios prolongados, aumentam a concorrência e reduzem risco de deadlock (Aula 05).
+
+**Erros comuns a evitar:**
+
+- Falta de índices em colunas críticas.
+- `LIKE '%texto'` (curinga no início invalida o índice).
+- Funções aplicadas direto na coluna.
+- JOINs sem seletividade.
+- Repetição de subconsultas.
+- Excesso de índices (impacta a performance de escrita).
+
+**Dicas adicionais:**
+
+- **Tipos menores:** tipo adequado ao tamanho real do dado melhora a leitura.
+- **Colunas seletivas:** índice rende mais em coluna com muitas combinações únicas (alta seletividade).
+- **Índices compostos:** siga a ordem dos filtros da consulta.
+- **Reescrever queries:** adapte a consulta para usar índices já existentes.
+- **Evitar conversões implícitas:** comparar tipos diferentes pode impedir o uso do índice.
+- **Colunas geradas:** use para filtros derivados de dado complexo (ex.: JSON) e indexe-as (Aulas 06 e 07).
+
+> Sempre valide a otimização com `EXPLAIN`: entenda o plano e confirme o ganho antes de considerar a consulta otimizada.
+
+### Resultado esperado
+
+Você roda `EXPLAIN` (e `FORMAT=JSON`) nas consultas do curso, identifica `ALL`/filesort/temporária, cria o índice certo ou reescreve o filtro e comprova a melhora comparando `AccessType`, linhas estimadas e `query_cost` antes/depois.
+
+### Erros comuns
+
+- Criar índice "por garantia" em tudo: escrita fica lenta e o otimizador tem mais opções para errar.
+- Otimizar sem medir: mudar a query e não rodar o `EXPLAIN` de novo para confirmar.
+- Função na coluna do `WHERE` (`YEAR()`, `DATE()`, `UCASE()`) anulando o índice existente.
+- `LIKE '%texto'` esperando busca indexada.
+- Comparar coluna numérica com texto (ou vice-versa) e gerar conversão implícita que mata o índice.
+- Achar que view ou função armazenada resolve performance (Aulas 07): quem resolve é índice + SQL bem escrito.
+
+### Checklist
+
+- [ ] Sei ler `TYPE`, `KEY`, `ROWS`, `FILTERED` e `EXTRA` no `EXPLAIN`.
+- [ ] Reconheço full table scan, filesort e tabela temporária no plano JSON.
+- [ ] Sei o ciclo medir → indexar/reescrever → medir de novo.
+- [ ] Aplico as boas práticas: filtro sem função na coluna, sem `SELECT *`, JOIN seletivo, transação curta.
+
+---
+
+## Glossário rápido
+
+| Termo | Significado |
+|---|---|
+| **Schema / Database** | No MySQL, sinônimos: contêiner de tabelas, views, funções e permissões |
+| **InnoDB** | Motor padrão: transações, FKs, lock de linha, integridade completa |
+| **PK / FK** | Chave primária (identifica a linha) / estrangeira (liga tabelas e protege a relação) |
+| **ENUM** | Tipo com lista fechada de valores possíveis (ex.: status do cliente) |
+| **Agregação** | Resumir linhas com `SUM`/`AVG`/`COUNT`/`MIN`/`MAX`, geralmente com `GROUP BY` |
+| **HAVING** | Filtro sobre grupos já agregados (o `WHERE` filtra linhas antes) |
+| **JOIN** | Combinação de tabelas por chave; `INNER` só com correspondência, `LEFT` preserva a esquerda |
+| **Subconsulta** | Consulta dentro de outra (no `WHERE`, `SELECT` ou `FROM`/tabela derivada) |
+| **CTE** | Etapa nomeada com `WITH ... AS (...)`, encadeável, para relatório legível |
+| **DML / DDL / DCL** | Manipular dados / definir estrutura / controlar acessos |
+| **ACID** | Atomicidade, Consistência, Isolamento, Durabilidade das transações |
+| **Lock** | Bloqueio (compartilhado/exclusivo, geralmente de linha) que controla acesso simultâneo |
+| **Nível de isolamento** | Quanto uma transação vê das outras: Read Uncommitted → Serializable (padrão: Repeatable Read) |
+| **JSON nativo** | Tipo semiestruturado validado pelo banco, com funções próprias (`JSON_EXTRACT` etc.) |
+| **Coluna gerada** | Coluna calculada automaticamente de outras; virtual ou stored (indexável) |
+| **View** | Consulta armazenada que se usa como tabela; não guarda dados |
+| **Stored function** | Regra pequena encapsulada no banco, retorna um valor, usa-se no `SELECT` |
+| **Strict mode** | Rejeita dado inválido com erro em vez de ajustar silenciosamente |
+| **Otimizador** | Componente que monta o plano de execução usando estatísticas |
+| **EXPLAIN** | Comando que mostra o plano: acesso, índice, linhas estimadas, custo |
+| **Full table scan** | Leitura da tabela inteira (`TYPE = ALL`); alerta de performance |
+| **Índice** | Estrutura auxiliar de busca rápida; acelera leitura, custa escrita e disco |
+| **Filesort / Temporary** | Ordenação fora do índice / tabela temporária no plano — sinais de gargalo |
+| **Seletividade** | Quanto um filtro/índice reduz as linhas; alta seletividade = índice eficiente |
+
+## Modelo para as próximas aulas
+
+```markdown
+## Aula XX · Nome da aula
+
+### Objetivo
+### Antes de começar
+### Passo 1 — ...
+### Resultado esperado
+### Erros comuns
+### Checklist
+- [ ] ...
+```

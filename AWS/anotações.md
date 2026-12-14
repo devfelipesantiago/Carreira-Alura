@@ -1,153 +1,263 @@
-# Pipeline de dados na AWS
+# Pipeline de dados na AWS — Data Lake da Alumart (Alura)
 
-## Problema de Negócio: Lumarte E-commerce
+> **Objetivo destas anotações:** ser um guia prático de consulta. Quem ler deve conseguir entender os conceitos e executar os passos mesmo sem ter assistido às aulas.
+>
+> **Fontes destas anotações:** as anotações originais do curso, o `README.md` do projeto, `dados_projeto.md`, o código das três Lambdas (`lambda_extract/`, `lambda_transform_silver/`, `lambda_transform_gold/`), o `template.yaml` do AWS SAM e os SQLs de `Querys/`. A modelagem detalhada da Gold está em [`lambda_transform_gold/gold_model.md`](lambda_transform_gold/gold_model.md) — aqui ela é resumida e referenciada, não duplicada.
+>
+> **Segurança:** nenhum valor real de credencial, conta ou rede aparece neste documento. Onde o curso usou valores concretos, aqui entram placeholders como `<seu-bucket>`, `<sua-conta>`, `subnet-<id>` e `sg-<id>` — substitua pelos do seu ambiente e nunca versione os valores reais.
 
-- **Empresa**: Lumarte (fictícia), e-commerce com múltiplos canais de entrada.
-- **Sistema Atual**: ERP genérico.
+## Como usar este documento
 
-## Dores Identificadas
+Para cada tema, siga sempre esta ordem:
 
-- **Faturamento**: Não é possível visualizar o faturamento real sem esperar três dias (problema de disponibilidade).
-- **Canal de Venda**: Dificuldade em avaliar qual canal funciona melhor devido a dados desorganizados.
-- **Marketing e Ticket Médio**: Impossibilidade de avaliar o desempenho do ticket médio em campanhas como Black Friday.
-- **Qualidade de Dados**: Relatórios com erros (ex: valores negativos de venda).
-- **Automação**: Processos manuais de extração de planilhas.
-- **Banco de Dados de Origem**: PostgreSQL.
+1. **Objetivo** — o que você vai conseguir fazer ao final.
+2. **Antes de começar** — o que precisa estar pronto.
+3. **Passo a passo** — ações na ordem em que devem ser executadas.
+4. **Código** — comandos prontos para copiar e adaptar.
+5. **Resultado esperado** — como confirmar que deu certo.
+6. **Erros comuns** — o que verificar quando algo não funcionar.
+7. **Checklist** — marque somente depois de executar, não apenas de assistir.
 
-## Estratégia de Solução (Pipeline de Dados)
+> **Regra de ouro:** conceito sem prática vira só leitura. Ao terminar cada tema, execute pelo menos um exemplo com suas próprias mãos e anote o resultado.
 
-1. **Configuração de Ambiente:**
-   1. Provisionar ambiente na AWS.
-   2. Configurar Amazon RDS (simular banco de dados da Lumarte).
-2. **Ingestão**:
-   1. Construir função AWS Lambda para buscar dados no PostgreSQL.
-   2. Armazenar dados no Amazon S3 (Data Lake) em formato Parquet.
-3. **Governança e Qualidade de Dados**:
-   1. Aplicar governança na camada Silver.
-   2. Implementar processo de qualidade (semântica, consistência de tipos) antes da camada Raw.
-4. **Camada Analítica**:
-   1. Trabalhar na camada Gold.
-   2. Transformar dados em modelo OLAP (fatos e dimensões) para consumo por ferramentas de visualização.
-5. **Orquestração, Monitoramento e Consumo**:
-   1. Orquestrar processos com AWS Step Functions.
-   2. Monitorar com Amazon CloudWatch.
-   3. Consumir dados via ferramentas de visualização ou consultas ad hoc (ex: IDE SQL).
+> ⚠️ **Verificar na Alura:** as anotações originais não traziam a numeração oficial das aulas nem o nome exato do curso. Por isso este guia é organizado por **tema**, na ordem em que o conteúdo foi anotado, sem inventar numeração. A empresa fictícia aparece como **Lumarte** no início das anotações e como **Alumart** no restante do projeto (bucket, segredo, código) — aqui o nome usado é Alumart, com a divergência registrada no Tema 01.
 
-## Arquitetura Geral (Componentes e Camadas)
+## Progresso do curso
 
-![Arquitetura AWS para projeto de dados](/arquiteturaAWS.png)
+| Tema | Assunto | Status |
+|---|---|---|
+| 01 | O problema de negócio, a arquitetura e os custos | Anotado |
+| 02 | Estruturando o Data Lake no S3 (Bronze, Silver, Gold) | Anotado |
+| 03 | Criando a Lambda de ingestão (Extract) pelo console | Anotado |
+| 04 | Secrets Manager e VPC Endpoints (S3 e Secrets Manager) | Anotado |
+| 05 | Entendendo o código da Lambda de extração e o template SAM | Anotado |
+| 06 | Deploy da Lambda com AWS SAM | Anotado |
+| 07 | Glue Crawler da Bronze e primeiras consultas no Athena | Anotado |
+| 08 | Análise exploratória e governança: qualidade de dados na Bronze | Anotado |
+| 09 | Criando a Lambda da Silver (qualidade + Parquet) | Anotado |
+| 10 | Modelando a Gold (esquema estrela) | Anotado |
+| 11 | Respondendo às perguntas de negócio: views e Jupyter Notebook | Anotado |
+| 12 | Orquestração com Step Functions e agendamento no EventBridge | Anotado |
+| 13 | Monitoramento com CloudWatch | Anotado |
+| 14 | Explicação do projeto e desprovisionamento | Anotado |
 
-- `AWS Cloud`: Tudo dentro de uma conta AWS.
-- `Região`: Única região (*Ohio*).
-- `Orquestração`: **AWS Step Functions Workflow** (para orquestrar funções Lambda).
-- `Base de Dados de Origem`: **Amazon RDS** (simulação do banco de dados da Lumarte).
-- `Extração`: **AWS Lambda Extractor**(script Python para extrair dados do e-commerce para S3).
-- `Camada Bronze`: Dados brutos no **Amazon S3**.
-- `Camada Silver`: **AWS Lambda** para aplicar transformações, governança e qualidade (dados tratados).
-- `Camada Gold`: **AWS Lambda Gold** para transformar dados da Silver em modelo OLAP (fatos e dimensões).
-- `Consulta`: **AWS Athena** (para ler dados do Data Lake e permitir consultas SQL).
-- `Governança e Observabilidade`: Ferramentas para acompanhamento, logging e notificação de falhas (ex: **Amazon SNS** para e-mail).
+## O projeto do curso
 
-## Custos AWS
+- **Empresa fictícia:** Alumart (grafada "Lumarte" nas primeiras anotações), e-commerce com múltiplos canais de entrada.
+- **Sistema atual:** ERP genérico, com banco de dados de origem **PostgreSQL** (simulado no Amazon RDS).
+- **Problema:** os dados operacionais estão presos no ERP e nos relatórios manuais — não dá para enxergar faturamento, canal de venda nem ticket médio com confiança e rapidez.
+- **Meta:** construir um pipeline analítico completo na AWS: extrair as tabelas do ERP, preservar os dados brutos, aplicar regras de qualidade e entregar um modelo dimensional (fatos e dimensões) pronto para BI e consultas ad hoc.
+- **Fonte dos dados:** cinco tabelas do ERP legado no RDS PostgreSQL (detalhe na tabela abaixo).
+- **Escopo:** as três camadas do modelo medalhão — Bronze, Silver e Gold — mais catalogação (Glue), consulta (Athena), orquestração (Step Functions + EventBridge) e monitoramento (CloudWatch/SNS).
 
-- **Atenção**: Projeto pode gerar custos (referência: 8 a 15 dólares).
-- **Práticas**: Desativar recursos após testes, desligar bases de dados, não deixar nada executando automaticamente, excluir serviços provisionados ao final.
-- **Free Tier**: Verificar elegibilidade (12 meses gratuitos, depende de conta nova ou não utilizada).
+### As cinco tabelas do ERP legado
 
-## Estruturando o Data Lake (Bronze, Silver, Gold)
+| Tabela | Descrição | Chave primária | Problemas intencionais | Saída na Silver |
+|---|---|---|---|---|
+| `erp_hp_clie` | Clientes | `cod_clie` | E-mails nulos, datas em formatos variados | `clientes` |
+| `erp_it_prod` | Produtos | `cod_prod` | Categorias com caixa inconsistente, sem acentos | `produtos` |
+| `erp_ov_cabe` | Cabeçalho de pedidos | `nr_ov` | Status variados (`PAGO`/`Pago`/`pago`), canais inconsistentes | `pedidos` |
+| `erp_ov_item` | Itens do pedido | `nr_ov` + `nr_seq` | Quantidades negativas, `product_id` nulo | `itens_pedido` |
+| `erp_fn_pgto` | Pagamentos | `nr_ov` + `nr_parcela` | Formas de pagamento inconsistentes | `pagamentos` |
 
-### O que é um Data Lake na AWS?
+Os problemas são **intencionais**: foram plantados nos dados para a camada Silver ter o que corrigir. Os scripts de criação e carga dessas tabelas estão em `Querys/create_database.sql` e `Querys/inserts_database.sql`.
 
-- Na AWS, um Data Lake é uma estrutura de Object Store (armazenamento de objetos) no serviço S3.
-- Consiste em uma organização de pastas e camadas para separar a maturidade dos dados
+### Arquitetura medalhão, em uma frase por camada
 
-### Acessando e Criando um Bucket no S3
+| Camada | O que contém | Formato neste projeto |
+|---|---|---|
+| **Bronze** | Dados brutos, fiéis à origem, sem filtragem nem modificação | CSV no S3 (`bronze/<tabela>/<tabela>_<timestamp>.csv`) |
+| **Silver** | Dados limpos, deduplicados, com tipos convertidos, domínios padronizados e nomes de negócio | Parquet (Snappy) no S3, catalogado no Glue |
+| **Gold** | Modelo dimensional (esquema estrela) pronto para relatórios e BI | Parquet no S3, catalogado no Glue, consultado via Athena |
 
-- No console da AWS, pesquisar por "S3" na barra de busca.
-- Clicar no ícone verde com um cubo.
-- Dentro do S3, clicar em "Criar bucket" (botão verde no canto superior direito).
-- O bucket é o agrupador principal que organiza os diretórios.
+---
 
-### Configurações do Bucket
+## Tema 01 · O problema de negócio, a arquitetura e os custos
 
-- **Propósito**: Manter como propósito geral.
-- **Bucket name**:
-- Escolher "Account Regional Namespace".
-- Definir um prefixo único, como Alumart-Datalink-SeuNome.
-- **Propriedade do objeto**: Manter ACL desabilitado (recomendado pela AWS para cenários comuns).
-- **Configurações de bloqueio**: Sempre manter "Bloquear todo o acesso público" habilitado para segurança dos dados da empresa. Exceções são extremamente raras.
-- **Versionamento**:
-  - Útil para evitar exclusão acidental ou sobrescrita de arquivos, mantendo versões anteriores.
-  - Importante ter uma política de ciclo de vida para limpar versões antigas e evitar que o bucket fique muito pesado.
-- **Tags**:
-  - Usadas para rastrear custos.
-  - **Exemplo**: Chave: "projeto", Valor: "Data Lake AluMart".
-- **Criptografia padrão**:
-  - Sempre deve haver criptografia para garantir a segurança dos dados.
-  - Manter a criptografia padrão do Amazon S3 (mais simples e comum). KMS é mais avançado e caro, para requisitos específicos.
-  - **Bloqueio de objetos**: Deixar desativado.
-  - **Clicar no botão laranja na parte inferior para "Criar bucket".**
+### Objetivo
 
-### Organizando as Camadas do Data Lake (Modelo Medallion)
+Entender por que o pipeline existe, quais serviços da AWS entram em cada etapa e quanto isso pode custar — antes de criar qualquer recurso.
 
-- Após criar o bucket, abri-lo e criar as pastas.
-- As pastas representam as camadas de maturidade dos dados:
-  - **Bronze**: Dados brutos, exatamente como saem da base de dados, sem modificações. (Data Lake Bronze)
-  - **Silver**: Camada para qualidade e governança de dados. (Data Lake Silver)
-  - **Gold**: Camada para análise, com dados enriquecidos, modelagem de negócio, combinações e agrupamentos. (Data Lake Gold)
+### Antes de começar
 
-## Criando a Lambda de Ingestão (Extract)
+- Conta AWS ativa e acesso ao console.
+- Noção de que **este projeto gera custo real**: a referência anotada no curso é de **8 a 15 dólares**. Verifique sua elegibilidade ao Free Tier (12 meses gratuitos, depende de a conta ser nova ou não utilizada).
 
-### Objetivo Principal
+### As dores da Alumart
 
-- Ingestão de dados para a camada bronze do Data Lake utilizando AWS Lambda. Extração de dados do Amazon RDS (PostgreSQL) e armazenamento no S3.
+- **Faturamento:** não é possível visualizar o faturamento real sem esperar **três dias** (problema de disponibilidade).
+- **Canal de venda:** dificuldade de avaliar qual canal funciona melhor, por causa dos dados desorganizados.
+- **Marketing e ticket médio:** impossibilidade de avaliar o desempenho do ticket médio em campanhas como a Black Friday.
+- **Qualidade de dados:** relatórios com erros (ex.: valores negativos de venda).
+- **Automação:** processos manuais de extração de planilhas.
+- **Banco de dados de origem:** PostgreSQL.
 
-### Camada Bronze
+### Passo a passo — a estratégia de solução
 
-- **Princípio**: Manter os dados fiéis à origem.
-- **Características**: Sem filtragens, sem modificações de estrutura ou características.
+1. **Configuração de ambiente:** provisionar o ambiente na AWS e configurar o Amazon RDS para simular o banco de dados da Alumart.
+2. **Ingestão:** construir uma função AWS Lambda para buscar os dados no PostgreSQL e armazená-los no Amazon S3 (Data Lake).
+3. **Governança e qualidade de dados:** aplicar governança na camada Silver e um processo de qualidade (semântica, consistência de tipos).
+   > ⚠️ **Verificar na Alura:** nas anotações originais esta etapa dizia "antes da camada Raw", o que não fecha com o fluxo Bronze → Silver → Gold. Confirmar se a intenção era "antes de sair da camada Raw/Bronze".
+4. **Camada analítica:** trabalhar na camada Gold, transformando os dados em modelo OLAP (fatos e dimensões) para consumo por ferramentas de visualização.
+5. **Orquestração, monitoramento e consumo:** orquestrar com AWS Step Functions, monitorar com Amazon CloudWatch e consumir via ferramentas de visualização ou consultas ad hoc (ex.: IDE SQL/Athena).
 
-### Escolha do AWS Lambda
+> **Nota de formato:** a estratégia inicial falava em armazenar a ingestão em **Parquet**, mas a Lambda de extração implementada grava **CSV** na Bronze; a conversão para Parquet acontece na Silver (Temas 05 e 09). Guarde isso para não procurar Parquet na Bronze.
 
-- **Motivo**: Volume pequeno de dados, simplicidade na conexão e extração.
-- **Modelo**: Serverless (sem servidor) – executa código sem gerenciar infraestrutura.
-- **Alternativas**: AWS Glue, Amazon EMR (com CDC, autoescalonamento, computação distribuída).
-- **Outro uso comum**: Consumo de APIs.
+### A arquitetura geral
 
-### Lambda de Ingestão (Extract)
+![Arquitetura AWS do projeto](arquiteturaAWS.png)
 
-- **Acesso**: AWS Management Console > pesquisar "Lambda".
-- **Iniciar**: "Criar função".
-- **Opção**: "Criar uma função do zero".
-- **Configurações Básicas**:
-  - **Nome da função**: lambdaExtractBronze
-  - **Runtime**: Python 3.14 (versão mais recente).
-  - **Arquitetura**: x86_64.
-Acesso: AWS Management Console > pesquisar "Lambda".
-  - **Permissões**: Manter role padrão (AWS cria uma role IAM automaticamente). Em ambientes corporativos, usar role pré-configurada.
-  - **URL da função**: Opcional, expõe a função como endpoint HTTPS.
-  - **Limites**: Tempo de execução (máx. 15 min), CPU, memória, armazenamento. Funções devem ser específicas.
-  - **VPC**: Habilitar para conectar ao Amazon RDS.
-  - **Selecionar VPC e sub-redes**.
-  - **Grupo de segurança**: Usar default ou criar um específico (ex: porta PostgreSQL).
-  - **Tags**: Chave: projeto, Valor: data-lake-lumart.
-  - **Finalizar**: "Criar função".
+Tudo roda dentro de **uma conta AWS**, em **uma única região** (Ohio, `us-east-2`):
 
-### Painel da Função Lambda
+| Componente | Serviço | Papel |
+|---|---|---|
+| Base de dados de origem | Amazon RDS (PostgreSQL) | Simulação do ERP da Alumart |
+| Extração | AWS Lambda (Extract) | Script Python que extrai do RDS para o S3 |
+| Camada Bronze | Amazon S3 | Dados brutos |
+| Camada Silver | AWS Lambda | Transformações, governança e qualidade (dados tratados) |
+| Camada Gold | AWS Lambda (Gold) | Transforma a Silver em modelo OLAP (fatos e dimensões) |
+| Consulta | AWS Athena | Lê o Data Lake e permite consultas SQL |
+| Orquestração | AWS Step Functions | Orquestra as funções Lambda |
+| Governança e observabilidade | CloudWatch + Amazon SNS | Acompanhamento, logging e notificação de falhas (ex.: e-mail via SNS) |
 
-- **Overview**: Visualiza serviços que invocam a função e serviços invocados.
-- **Gatilhos (Triggers)**: Configura eventos para invocar o Lambda (ex: Amazon S3 - evento "put" em um bucket).
-- **Destinos**: Configura serviços que o Lambda pode invocar (ex: Amazon SNS, SQS, outro Lambda, EventBridge, S3).
+### Código
 
-### Ambiente de Codificação (IDE Online)
+Neste tema não há código. O "código" aqui é a decisão: nenhum recurso é criado antes de saber quem paga a conta.
 
-- **Arquivo principal**: lambda_function.py.
-- **handler**: Função principal, equivalente ao main do código. Padrão: lambda_function.lambda_handler.
-- **Parâmetros do handler**:
-  - **event**: Informações passadas para alterar o comportamento da função.
-  - **context**: Contexto de execução do código.
+### Resultado esperado
 
-### Exemplo de Código
+Você consegue desenhar o fluxo de cabeça: **RDS → Lambda Extract → S3 Bronze → Lambda Silver → S3 Silver → Lambda Gold → S3 Gold → Athena/BI**, com Step Functions orquestrando e CloudWatch/SNS observando.
+
+### Erros comuns
+
+- **Deixar recurso rodando:** RDS ligado e agendamentos ativos continuam cobrando depois da aula. Desative recursos após os testes, desligue as bases de dados, não deixe nada executando automaticamente e exclua os serviços provisionados ao final.
+- **Assumir que é tudo Free Tier:** a elegibilidade depende da conta. Confira antes, não depois da fatura.
+- **Trocar o nome da empresa no meio:** Lumarte × Alumart nas anotações originais. Em nomes de bucket, segredo e tags, use um padrão só — nome divergente vira erro de "recurso não encontrado" depois.
+
+### Checklist
+
+- [ ] Sei listar as cinco dores de negócio que o pipeline resolve.
+- [ ] Sei dizer qual serviço faz cada etapa do fluxo.
+- [ ] Verifiquei minha elegibilidade ao Free Tier e sei a faixa de custo esperada (US$ 8–15).
+- [ ] Tenho um plano de desligamento/exclusão dos recursos ao final dos estudos.
+
+---
+
+## Tema 02 · Estruturando o Data Lake no S3 (Bronze, Silver, Gold)
+
+### Objetivo
+
+Criar o bucket do Data Lake no Amazon S3 com as configurações de segurança do curso e organizar as pastas das três camadas do modelo medalhão.
+
+### Antes de começar
+
+- Acesso ao console AWS na região **Ohio (`us-east-2`)** — a mesma região de todo o projeto.
+- Um nome de bucket único em mente (ex.: padrão `alumart-datalake-<seu-nome>-<sua-conta>-us-east-2-an`).
+
+### Conceito central: Data Lake na AWS
+
+Na AWS, um Data Lake é uma estrutura de **object store** no serviço S3: uma organização de pastas e camadas que separa a **maturidade** dos dados. O bucket é o agrupador principal que organiza os diretórios; as "pastas" são prefixos das chaves dos objetos.
+
+### Passo a passo
+
+1. No console da AWS, pesquise **"S3"** na barra de busca e clique no ícone verde com um cubo.
+2. Dentro do S3, clique em **"Criar bucket"** (botão verde no canto superior direito).
+3. Configure o bucket:
+   - **Propósito:** manter como propósito geral.
+   - **Bucket name:** escolher **"Account Regional Namespace"** e definir um prefixo único (no curso, algo como `Alumart-Datalink-SeuNome`).
+   - **Propriedade do objeto:** manter **ACL desabilitado** (recomendado pela AWS para cenários comuns).
+   - **Bloqueio de acesso público:** sempre manter **"Bloquear todo o acesso público"** habilitado, para segurança dos dados da empresa. Exceções são extremamente raras.
+   - **Versionamento:** útil para evitar exclusão acidental ou sobrescrita, mantendo versões anteriores. Importante ter uma **política de ciclo de vida** para limpar versões antigas e evitar que o bucket fique muito pesado (e caro).
+   - **Tags:** usadas para rastrear custos. Exemplo do curso: chave `projeto`, valor `Data Lake AluMart`.
+   - **Criptografia padrão:** sempre deve haver criptografia. Manter a criptografia padrão do Amazon S3 (mais simples e comum); KMS é mais avançado e caro, para requisitos específicos.
+   - **Bloqueio de objetos:** deixar desativado.
+4. Clique no botão laranja na parte inferior para **"Criar bucket"**.
+5. Abra o bucket criado e crie as pastas das camadas:
+   - **`bronze/`** — dados brutos, exatamente como saem da base de dados, sem modificações.
+   - **`silver/`** — qualidade e governança de dados.
+   - **`gold/`** — análise: dados enriquecidos, modelagem de negócio, combinações e agrupamentos.
+
+### Código
+
+Estrutura esperada no bucket (os prefixos que as Lambdas vão usar):
+
+```text
+s3://<seu-bucket>/
+├── bronze/    # CSV bruto por tabela: bronze/<tabela>/<tabela>_<timestamp>.csv
+├── silver/    # Parquet tratado + silver/data_quality_log/
+├── gold/      # Parquet do esquema estrela
+└── athena-results/   # criado no Tema 07, para os resultados do Athena
+```
+
+### Resultado esperado
+
+Bucket criado na `us-east-2`, com acesso público bloqueado, criptografia padrão ativa, tag de projeto e as três pastas `bronze/`, `silver/` e `gold/` visíveis.
+
+### Erros comuns
+
+- **Nome de bucket já existe:** nomes de bucket são únicos; ajuste o prefixo em vez de insistir.
+- **Criar na região errada:** se o bucket nascer fora da `us-east-2`, Lambda, endpoints e Athena do projeto não vão se encontrar. Confira a região no topo do console antes de criar.
+- **Liberar acesso público "para facilitar":** nunca neste projeto. O acesso das Lambdas é por IAM, não por bucket público.
+- **Versionamento sem ciclo de vida:** versões antigas acumulam e cobram. Se habilitar, planeje a limpeza.
+
+### Checklist
+
+- [ ] Bucket criado na `us-east-2` com nome único e tag `projeto`.
+- [ ] "Bloquear todo o acesso público" habilitado e ACL desabilitado.
+- [ ] Criptografia padrão do S3 ativa; bloqueio de objetos desativado.
+- [ ] Pastas `bronze/`, `silver/` e `gold/` criadas.
+- [ ] Anotei o nome exato do bucket — ele vira o parâmetro `S3Bucket` no deploy (Tema 06).
+
+---
+
+## Tema 03 · Criando a Lambda de ingestão (Extract) pelo console
+
+### Objetivo
+
+Criar pelo console a função Lambda que extrai os dados do RDS (PostgreSQL) para a camada Bronze no S3, e entender o painel, o handler e o ciclo deploy/teste.
+
+### Antes de começar
+
+- Bucket do Data Lake criado (Tema 02).
+- RDS PostgreSQL provisionado simulando o ERP, com as tabelas de `Querys/create_database.sql` e a carga de `Querys/inserts_database.sql`.
+- VPC e sub-redes do projeto identificadas (a Lambda precisa estar na VPC para falar com o RDS).
+
+### Conceitos centrais
+
+- **Princípio da Bronze:** manter os dados **fiéis à origem** — sem filtragens, sem modificações de estrutura ou características. Limpeza é trabalho da Silver.
+- **Por que Lambda:** volume pequeno de dados e simplicidade na conexão e extração. É **serverless**: executa código sem gerenciar infraestrutura. Alternativas para volumes maiores: **AWS Glue** e **Amazon EMR** (com CDC, autoescalonamento e computação distribuída). Outro uso comum de Lambda: consumo de APIs.
+- **Limites que importam:** tempo de execução máximo de **15 minutos**, além de CPU, memória e armazenamento. Funções devem ser **específicas** — uma responsabilidade por função.
+
+### Passo a passo — criar a função
+
+1. No console, pesquise **"Lambda"** e clique em **"Criar função"**.
+2. Escolha **"Criar uma função do zero"**.
+3. Configurações básicas:
+   - **Nome da função:** `lambdaExtractBronze` (no deploy via SAM, Tema 06, o nome final é `lambda_extract_bronze`).
+   - **Runtime:** Python (nas anotações do console, a versão mais recente da época; o `template.yaml` do projeto fixa **python3.12** — ver o aviso nos Erros comuns).
+   - **Arquitetura:** `x86_64`.
+   - **Permissões:** manter a role padrão (a AWS cria uma role IAM automaticamente). Em ambientes corporativos, usa-se uma role pré-configurada.
+   - **URL da função:** opcional; expõe a função como endpoint HTTPS. Não é necessária aqui.
+   - **VPC:** habilitar para conectar ao Amazon RDS; selecionar a VPC e as sub-redes do projeto.
+   - **Grupo de segurança:** usar o default ou criar um específico (ex.: liberando a porta do PostgreSQL).
+   - **Tags:** chave `projeto`, valor `data-lake-lumart`.
+4. Finalize em **"Criar função"**.
+
+### Passo a passo — reconhecer o painel
+
+- **Overview:** visualiza os serviços que invocam a função e os serviços invocados por ela.
+- **Gatilhos (Triggers):** configuram eventos para invocar a Lambda (ex.: evento "put" em um bucket S3).
+- **Destinos:** configuram serviços que a Lambda pode invocar ao terminar (ex.: Amazon SNS, SQS, outra Lambda, EventBridge, S3).
+
+### Passo a passo — a IDE online e o handler
+
+- O arquivo principal é **`lambda_function.py`**.
+- O **handler** é a função principal, equivalente ao `main` do código. Padrão: `lambda_function.lambda_handler` (no projeto final, `lambda_function.handler`).
+- Parâmetros do handler:
+  - **`event`:** informações passadas para alterar o comportamento da função.
+  - **`context`:** contexto de execução do código.
+
+### Código — exemplo mínimo do console
 
 ```python
 import json
@@ -157,7 +267,7 @@ def lambda_handler(event, context):
     hello_world()
     soma = soma_exemplo()
     print(soma)
-    print(event) # Exibe o JSON passado no evento de teste
+    print(event)  # Exibe o JSON passado no evento de teste
     return {
         'statusCode': 200,
         'body': json.dumps('Hello from Lambda!')
@@ -173,72 +283,81 @@ def soma_exemplo():
     return c
 ```
 
-### Publicação e Teste
+### Passo a passo — publicar e testar
 
-1. **Deploy**: Salva e envia as alterações para o ambiente do Lambda.
-2. **Test**: Criar evento de teste (ex: "teste de exemplo").
-3. **Conteúdo do evento (JSON)**:
+1. **Deploy:** salva e envia as alterações para o ambiente da Lambda. Sem deploy, o teste roda o código antigo.
+2. **Test:** crie um evento de teste (ex.: "teste de exemplo") com o JSON:
 
-  ```json
-  {
-    "nome": "oscar"
-  }
-  // Invocar para executar a função.
-  ```
+   ```json
+   {
+     "nome": "oscar"
+   }
+   ```
 
-- **Resultados**
+3. Invoque para executar a função e confira:
+   - **Resposta:** o retorno programado no handler (ex.: `statusCode: 200`, `body: "Hello from Lambda!"`).
+   - **Logs:** a ordem de execução e a saída dos `print` (ex.: `"Hello World"`, `"3"`, `{'nome': 'oscar'}`).
 
-  - **Resposta**: Retorno programado no lambda_handler (ex: `statusCode: 200, body: "Hello from Lambda!"`).
-  - **Logs**: Ordem de execução das funções, saída dos print (ex: `"Hello World", "3", {'nome': 'oscar'}`).
+### Resultado esperado
 
-## Configurando o VPC Endpoint e o Secret Maneger
+Função criada na VPC do projeto, respondendo ao evento de teste com `statusCode: 200` e logs visíveis na ordem esperada.
 
-### Revisão da Arquitetura e Objetivos
+### Erros comuns
 
-- Contexto: Extrair dados do Amazon RDS para o Data Lake (Amazon S3) usando AWS Lambda.
-- Camadas do Data Lake:
-- Bronze: Dados brutos.
-- Silver: Dados processados.
-- Gold: Dados modelados para consumo analítico.
-- Fluxo: Amazon RDS (fonte) -> AWS Lambda (extratora) -> Amazon S3 (Data Lake).
+- **Esquecer o Deploy antes do Test:** o console testa a última versão publicada, não o que está no editor.
+- **Lambda fora da VPC:** sem VPC/sub-redes corretas, a função não alcança o RDS e a conexão estoura por timeout.
+- **Divergência de runtime:** as anotações do console citam o Python mais recente da época, mas o `template.yaml` fixa `python3.12` e a layer de pandas/pyarrow é compatível com `python3.12`. Mantenha o runtime do template para não quebrar a layer.
+  > ⚠️ **Verificar na Alura:** confirmar qual runtime foi usado na gravação e se há recomendação de atualizar o template.
+- **Estourar os 15 minutos:** extração que não cabe em 15 min não é caso de Lambda — é sinal de migrar para Glue/EMR.
 
-### Uso do AWS Secrets Manager e Conectividade de Rede
+### Checklist
 
-- AWS Secrets Manager: Centraliza o gerenciamento de credenciais (usuário, senha, endpoint do banco de dados).
-- Benefícios: Evita credenciais no código, aumenta a segurança, facilita o compartilhamento e a rotação de credenciais.
-- Comunicação de Rede: A função Lambda precisa se comunicar com o S3 e o Secrets Manager.
-- VPC Endpoint: Mecanismo para permitir a comunicação privada entre a Lambda e os serviços AWS (S3 e Secrets Manager).
+- [ ] Função criada do zero, na VPC do projeto, com tag de projeto.
+- [ ] Sei onde ficam Overview, Gatilhos e Destinos no painel.
+- [ ] Entendi `event` × `context` e o papel do handler.
+- [ ] Fiz Deploy e Test com evento JSON, conferindo resposta e logs.
 
-### Configurando o Segredo no AWS Secrets Manager
+---
 
-- Acesso: Pesquisar "Secrets Manager" na barra de busca da AWS.
+## Tema 04 · Secrets Manager e VPC Endpoints (S3 e Secrets Manager)
 
-- **Criação de Segredo**:
+### Objetivo
 
-  1. Clicar em "Segredos" no menu lateral.
-  2. Clicar em "Armazenar novo segredo".
-  3. Selecionar "Credencial do tipo Amazon RDS".
-  4. Inserir usuário (ex: Postgres) e senha (ex: Alura#12).
-  5. Selecionar a base de dados (ex: Alura Pipeline Alumart).
+Guardar as credenciais do banco no AWS Secrets Manager (nada de senha no código) e criar os VPC Endpoints que permitem à Lambda — dentro da VPC — falar de forma privada com o S3 e com o Secrets Manager.
 
-- Nome do Segredo: Seguir o padrão AMBIENTE/APLICACAO/RECURSO.
+### Antes de começar
 
-  - Exemplo: `DEV/Alumart/Database` (ou `dev/alumart/database1` para evitar duplicidade).
-- Tags: Adicionar tags para rastreamento.
+- Lambda de extração criada e associada à VPC (Tema 03).
+- Usuário e senha do RDS em mãos (para cadastrar no segredo, não para colar em código ou anotação).
+- VPC, sub-redes e tabela de rotas do projeto identificados.
 
-  Exemplo: `Key: projeto, Value: datalake-alumart`.
-- Rotação: Opção de habilitar rotação de segredos (não habilitado nesta aula).
+### Conceitos centrais
 
-- Recuperação do Valor do Segredo: Na seção "Valor do segredo", clicar em "Recuperar valor do segredo" para ver os detalhes (username, password, engine, host, port, database).
+- **Fluxo que estamos destravando:** RDS (fonte) → Lambda (extratora) → S3 (Data Lake), com Bronze = brutos, Silver = processados, Gold = modelados para consumo analítico.
+- **AWS Secrets Manager:** centraliza o gerenciamento de credenciais (usuário, senha, endpoint do banco). Benefícios: evita credenciais no código, aumenta a segurança e facilita o compartilhamento e a **rotação** de credenciais.
+- **VPC Endpoint:** mecanismo para permitir a comunicação **privada** entre a Lambda (na VPC) e os serviços AWS (S3 e Secrets Manager), sem depender de saída para a internet.
+- **Controle de acesso ao segredo:** é feito por permissões — dá para permitir listar segredos sem necessariamente recuperar o valor.
 
-#### Exemplo de Código Python para Recuperar Segredo
+### Passo a passo — criar o segredo
 
-```py
+1. Pesquise **"Secrets Manager"** na barra de busca da AWS.
+2. No menu lateral, clique em **"Segredos"** e depois em **"Armazenar novo segredo"**.
+3. Selecione **"Credencial do tipo Amazon RDS"**.
+4. Insira o usuário e a senha do banco (valores do seu ambiente — nunca anote a senha em arquivo versionado).
+5. Selecione a base de dados do projeto (ex.: a instância do pipeline Alumart).
+6. **Nome do segredo:** seguir o padrão `AMBIENTE/APLICACAO/RECURSO`. Exemplo do curso: `DEV/Alumart/Database` (ou `dev/alumart/database1` para evitar duplicidade). No deploy final (Tema 06), o nome usado é `dev/alumart/database`.
+7. **Tags:** adicione para rastreamento. Exemplo: chave `projeto`, valor `datalake-alumart`.
+8. **Rotação:** existe a opção de habilitar a rotação de segredos — **não foi habilitada nesta aula**.
+9. Para conferir, na seção **"Valor do segredo"**, clique em **"Recuperar valor do segredo"** e veja os detalhes: `username`, `password`, `engine`, `host`, `port`, `database`. São exatamente as chaves que o código da Lambda espera (Tema 05).
+
+### Código — recuperar o segredo em Python (exemplo do curso)
+
+```python
 import boto3
 from botocore.exceptions import ClientError
 
 def get_secret():
-    secret_name = "dev/alumart/database1"
+    secret_name = "dev/alumart/database"  # nome do segredo no seu ambiente
     region_name = "us-east-2"
 
     session = boto3.session.Session()
@@ -253,55 +372,76 @@ def get_secret():
         )
     except ClientError as e:
         raise e
+    return get_secret_value_response['SecretString']
 ```
 
-- Controle de Acesso: O acesso ao segredo é controlado por permissões, permitindo listar, mas não necessariamente recuperar o valor.
+### Passo a passo — VPC Endpoint para o S3 (Gateway)
 
-### Criando o VPC Endpoint para o S3 (Data Lake)
+1. Pesquise **"VPC"** na barra de busca.
+2. No menu lateral, vá em **"PrivateLink" → "Endpoints"** e clique em **"Criar endpoint"**.
+3. **Nome:** `vpc-endpoint-datalake-alumart`.
+4. **Tipo:** "Serviço da AWS".
+5. **Serviço:** `com.amazonaws.us-east-2.s3`.
+6. **Tipo de endpoint:** **"Gateway"** (o S3 usa endpoint do tipo Gateway, associado à tabela de rotas).
+7. **Rede:** selecionar a VPC do projeto e a tabela de rotas padrão.
+8. **Política:** "Acesso total".
+9. **Tags:** chave `projeto`, valor `datalake-alumart`.
+10. Clique em **"Criar endpoint"**.
 
-- **Acesso**: Pesquisar "VPC" na barra de busca da AWS.
-- **Criação de Endpoint**:
-  1. No menu lateral, ir em "PrivateLink" -> "Endpoints".
-  2. Clicar em "Criar endpoint".
-  3. Nome: vpc-endpoint-datalake-alumart.
-  4. Tipo: "Serviço da AWS".
-  5. Serviço: com.amazonaws.us-east-2.s3.
-  6. Tipo de Endpoint: "Gateway".
-  7. Configuração de Rede: Selecionar a VPC do projeto e a tabela de rotas padrão.
-  8. Política: "Acesso total".
-  9. Tags: Key: projeto, Value: datalake-alumart.
-  10. Clicar em "Criar endpoint".
+### Passo a passo — VPC Endpoint para o Secrets Manager (Interface)
 
-### Configurando o VPC Endpoint para o Secrets Manager
+1. Clique em **"Criar endpoint"** novamente.
+2. **Nome:** `vpc-endpoint-secretmanager-alumart`.
+3. **Tipo:** "Serviço da AWS".
+4. **Serviço:** `com.amazonaws.us-east-2.secretsmanager`.
+5. **Tipo de endpoint:** **"Interface"**.
+6. **VPC:** selecionar a VPC do projeto.
+7. **Configurações adicionais:** manter **Private DNS habilitado** e IPv4.
+8. **Sub-redes:** selecionar as três sub-redes.
+9. **Grupo de segurança:** selecionar o grupo de segurança padrão.
+10. **Política:** "Acesso total".
+11. **Tags:** chave `projeto`, valor `datalake-alumart`.
+12. Clique em **"Criar endpoint"**.
 
-1. Clicar em "Criar endpoint".
-2. Nome: vpc-endpoint-secretmanager-alumart.
-3. Tipo: "Serviço da AWS".
-4. Serviço: com.amazonaws.us-east-2.secretsmanager.
-5. Tipo de Endpoint: "Interface".
-6. VPC: Selecionar a VPC do projeto.
-7. Configurações Adicionais: Manter Private DNS habilitado e IPv4.
-8. Sub-redes: Selecionar as três sub-redes.
-9. Grupo de Segurança: Selecionar o grupo de segurança padrão.
-10. Política: "Acesso total".
-11. Tags: Key: projeto, Value: datalake-alumart.
-12. Clicar em "Criar endpoint".
+### Resultado esperado
 
-### Verificação dos Endpoints
+Os dois endpoints aparecem na lista de Endpoints. O status do Secrets Manager pode ficar **"pendente" por alguns minutos** — isso é normal. Com isso, o ambiente está preparado para a Lambda se conectar ao S3 e ao Secrets Manager de dentro da VPC.
 
-- Os endpoints criados (Data Lake e Secrets Manager) aparecerão na lista de Endpoints. O status do Secrets Manager pode ficar "pendente" por alguns minutos.
-- Preparação do ambiente concluída para que a Lambda possa se conectar ao S3 e ao Secrets Manager.
+### Erros comuns
 
-## Entendendo o código do Lambda de Extração
+- **Senha no código ou na anotação:** o segredo existe justamente para isso não acontecer. Se uma senha real for parar em arquivo versionado, troque-a no banco — apagar do arquivo não apaga do histórico.
+- **Endpoint do S3 como Interface (ou vice-versa):** S3 = **Gateway** (tabela de rotas); Secrets Manager = **Interface** (sub-redes + grupo de segurança + Private DNS). Trocar os tipos é o erro clássico aqui.
+- **Private DNS desabilitado no endpoint Interface:** sem ele, o nome público do serviço não resolve para o endpoint privado e a chamada falha.
+- **Nome do segredo divergente:** o código lê o nome da variável de ambiente `SECRET_NAME` (Tema 05). Se o nome criado no console for diferente do parâmetro do deploy, a Lambda não encontra o segredo.
+- **Testar antes de o endpoint sair do "pendente":** aguarde o status ficar disponível.
 
-### Bibliotecas Essenciais
+### Checklist
 
-- **`json`**: Para trabalhar com dados JSON em Python.
-- **`logging`**: Gerenciamento eficiente de logs.
-- **`psycopg2`**: Conexão com PostgreSQL (Amazon RDS).
-- **`boto3`**: SDK oficial da AWS para Python, para interagir com APIs da AWS.
+- [ ] Segredo do tipo RDS criado com nome no padrão `ambiente/aplicacao/recurso` e tag de projeto.
+- [ ] Conferi as chaves do segredo (`host`, `port`, `database`, `username`, `password`) sem copiar valores para arquivo.
+- [ ] Endpoint Gateway do S3 criado e associado à tabela de rotas.
+- [ ] Endpoint Interface do Secrets Manager criado, com Private DNS e as três sub-redes.
+- [ ] Os dois endpoints estão com status disponível.
 
-### Exemplo de importação
+---
+
+## Tema 05 · Entendendo o código da Lambda de extração e o template SAM
+
+### Objetivo
+
+Ler e entender `lambda_extract/lambda_function.py` de ponta a ponta — bibliotecas, segredo, conexão, extração, escrita no S3 e handler — e o `template.yaml` que descreve essa infraestrutura.
+
+### Antes de começar
+
+- Segredo criado e endpoints disponíveis (Tema 04).
+- Código do projeto em mãos: `lambda_extract/lambda_function.py` e `lambda_extract/requirements.txt`.
+
+### Passo a passo — as bibliotecas
+
+- **`json`:** trabalhar com dados JSON em Python (o segredo volta como string JSON).
+- **`logging`:** gerenciamento eficiente de logs (substitui o `print`).
+- **`psycopg2`:** conexão com o PostgreSQL (Amazon RDS).
+- **`boto3`:** SDK oficial da AWS para Python, para interagir com as APIs da AWS.
 
 ```python
 import json
@@ -310,20 +450,14 @@ import psycopg2
 import boto3
 ```
 
-### Dependências e Empacotamento com AWS SAM
+**Dependências e empacotamento:** bibliotecas padrão do Python e o `boto3` já vêm instalados no runtime da Lambda. Dependências externas como o `psycopg2` precisam entrar no pacote de deploy — o **AWS SAM** facilita esse empacotamento, garantindo compatibilidade com o ambiente Linux da Lambda. As versões são fixadas no `requirements.txt` para evitar problemas de compatibilidade (no repositório: `psycopg2-binary==2.9.9`).
+> ⚠️ **Verificar na Alura:** as anotações citavam `psycopg2-binary==2.9.10`; o `requirements.txt` do projeto fixa `2.9.9`. Confirmar qual versão foi usada na gravação.
 
-- Bibliotecas Padrão: Python e boto3 já vêm instalados no runtime do Lambda.
-- Dependências Externas: Bibliotecas como psycopg2 precisam ser incluídas no pacote de deploy.
-- AWS SAM: Facilita o empacotamento de dependências, garantindo compatibilidade com o ambiente Linux do Lambda.
-- requirements.txt: Arquivo para especificar bibliotecas e suas versões, como psycopg2-binary==2.9.10, para evitar problemas de compatibilidade.
+### Passo a passo — variáveis de ambiente e clientes AWS
 
-### Variáveis de Ambiente e Clientes AWS
-
-- **`Logger`**: Instância configurada para gerenciar logs, substituindo print.
-- **`Variáveis de Ambiente`**: SECRET_NAME e S3_BUCKET são definidas para flexibilidade, permitindo alterações sem novo deploy.
-- **`Clientes Boto3`**: s3_client e secrets_client são criados para interagir com os serviços S3 e Secrets Manager.
-
-#### Exemplo
+- **`logger`:** instância configurada para gerenciar logs.
+- **Variáveis de ambiente:** `SECRET_NAME` e `S3_BUCKET` são definidas fora do código, permitindo alterações sem novo deploy.
+- **Clientes boto3:** `s3_client` e `secrets_client` são criados uma vez, fora do handler, para interagir com S3 e Secrets Manager.
 
 ```python
 SECRET_NAME = os.environ['SECRET_NAME']
@@ -333,15 +467,16 @@ s3_client = boto3.client('s3')
 secrets_client = boto3.client('secretsmanager')
 ```
 
-### Recuperando Segredos do Banco de Dados
+### Passo a passo — recuperando o segredo do banco
 
-- **get_db_secret()**: Função para buscar credenciais do banco no AWS Secrets Manager.
-Cache em Memória: Utiliza a variável global _db_secret para armazenar o segredo e evitar chamadas repetidas ao Secrets Manager durante a execução da Lambda.
-- **Processamento do JSON**: O valor retornado pelo Secrets Manager é uma string JSON, convertida para dicionário Python com json.loads().
-- **Permissões**: A função Lambda precisa de uma política de acesso (secretsmanager:GetSecretValue) para ler o segredo.
-- **Exemplo da função get_db_secret**:
+- **`get_db_secret()`:** busca as credenciais no Secrets Manager.
+- **Cache em memória:** a variável global `_db_secret` guarda o segredo e evita chamadas repetidas ao Secrets Manager durante a vida do contêiner da Lambda.
+- **Processamento do JSON:** o valor retornado é uma string JSON, convertida para dicionário Python com `json.loads()`.
+- **Permissão necessária:** a Lambda precisa da política `secretsmanager:GetSecretValue` para ler o segredo (declarada no template, abaixo).
 
 ```python
+_db_secret = None
+
 def get_db_secret():
     global _db_secret
     if _db_secret is None:
@@ -350,13 +485,11 @@ def get_db_secret():
     return _db_secret
 ```
 
-### Conexão e Extração de Dados
+### Passo a passo — conexão e extração
 
-- **TABLES**: Lista de tabelas a serem extraídas (idealmente, passada como parâmetro).
-- **get_connection()**: Estabelece a conexão com o PostgreSQL no RDS usando as credenciais obtidas de get_db_secret().
-- **extract_table(cursor, table_name)**: Executa um SELECT * na tabela especificada, retornando as colunas e as linhas.
-
-#### Exemplo de conexão
+- **`TABLES`:** lista das tabelas a extrair — no código: `erp_hp_clie`, `erp_it_prod`, `erp_ov_cabe`, `erp_ov_item`, `erp_fn_pgto`. (Idealmente, passada como parâmetro do evento.)
+- **`get_connection()`:** estabelece a conexão com o PostgreSQL no RDS usando as credenciais de `get_db_secret()`.
+- **`extract_table(cursor, table_name)`:** executa um `SELECT *` na tabela e retorna colunas e linhas. Ou seja: **cada execução lê a tabela inteira** — não há CDC nem extração incremental nesta etapa, e tudo é carregado em memória (`fetchall`).
 
 ```python
 def get_connection():
@@ -369,11 +502,6 @@ def get_connection():
         password=secret['password'],
         connect_timeout=10
     )
-```
-
-#### Exemplo de extração
-
-```python
 
 def extract_table(cursor, table_name):
     cursor.execute(f'SELECT * FROM {table_name}')
@@ -382,17 +510,14 @@ def extract_table(cursor, table_name):
     return columns, rows
 ```
 
-### Gravação no S3
+### Passo a passo — gravação no S3
 
-- **write_csv_to_s3(columns, rows, table_name, timestamp)**: Função para formatar os dados como CSV e enviá-los para o S3.
-- **io.StringIO**: Usado para criar um buffer em memória para a escrita CSV.
-- **Chave do S3**: O arquivo é salvo no formato `bronze/<nome_tabela>/<nome_tabela>_<timestamp>.csv.`
-- **s3_client.put_object**: Método do Boto3 para enviar o arquivo CSV para o S3.
-
-#### Exemplo de escrita no S3
+- **`write_csv_to_s3(columns, rows, table_name, timestamp)`:** formata os dados como CSV e envia para o S3.
+- **`io.StringIO`:** buffer em memória para a escrita do CSV, sem tocar disco.
+- **Chave do S3:** `bronze/<nome_tabela>/<nome_tabela>_<timestamp>.csv` — o timestamp no nome preserva cada execução como um arquivo novo.
+- **`s3_client.put_object`:** método do boto3 que envia o objeto para o bucket.
 
 ```python
-
 def write_csv_to_s3(columns, rows, table_name, timestamp):
     output = io.StringIO()
     writer = csv.writer(output)
@@ -409,261 +534,332 @@ def write_csv_to_s3(columns, rows, table_name, timestamp):
     return s3_key
 ```
 
-### Orquestração com o Handler da Lambda
+### Passo a passo — o handler orquestra tudo
 
-- **handler(event, context)**: Função principal (entrypoint) da Lambda.
-- **Fluxo**:
-  1. Gera um timestamp.
-  2. Abre a conexão com o banco de dados.
-  3. Itera sobre as tabelas definidas em TABLES.
-  4. Para cada tabela, extrai os dados e os escreve no S3.
-  5. Registra o volume de linhas e o caminho do S3.
-  6. Retorna um status de sucesso (200) com detalhes da execução.
+O `handler(event, context)` é o entrypoint da Lambda. O fluxo:
 
-- **Tratamento de Erros**: Bloco `try/except/finally` para gerenciar exceções e garantir o fechamento da conexão.
+1. Gera um timestamp.
+2. Abre a conexão com o banco de dados.
+3. Itera sobre as tabelas de `TABLES`.
+4. Para cada tabela, extrai os dados e escreve no S3.
+5. Registra o volume de linhas e o caminho do S3 de cada tabela.
+6. Retorna status de sucesso (200) com os detalhes da execução (contagens e chaves S3).
 
-### Preparando o Template do AWS SAM
+O **tratamento de erros** usa `try/except/finally` para gerenciar exceções e garantir o fechamento da conexão.
 
-- **template.yaml**: Arquivo YAML que descreve a infraestrutura serverless a ser implantada.
-- **Globals**: Define configurações padrão para as funções (ex: Timeout, MemorySize, Runtime).
-- **Parameters**: Variáveis configuráveis no momento do deploy (ex: SecretName, S3Bucket, SubnetIds, LambdaSecurityGroupId).
-- **Resources**: Declara a função Lambda (LambdaExtract) e suas propriedades:
-  - **FunctionName**: Nome da função.
-  - **CodeUri**: Caminho do código-fonte.
-  - **Handler**: lambda_function.handler (arquivo e função principal).
-  - **Environment.Variables**: Variáveis de ambiente passadas para a função.
-  - **VpcConfig**: Configurações de rede (sub-redes e grupos de segurança).
-  - **Policies**: Permissões necessárias (ex: S3CrudPolicy para S3 e AWSSecretsManagerGetSecretValuePolicy para Secrets Manager).
+### Passo a passo — o template do AWS SAM
 
-## Deploy da Lambda
+O `template.yaml` descreve a infraestrutura serverless a implantar. As partes que importam:
 
-### Para gerar o pacote da função Lambda, utilize o comando no terminal
+- **`Globals`:** configurações padrão das funções — no projeto: `Timeout: 300`, `MemorySize: 512`, `Runtime: python3.12`.
+- **`Parameters`:** variáveis configuráveis no deploy — `SecretName` (padrão `dev/alumart/database`), `S3Bucket`, `SubnetIds` e `LambdaSecurityGroupId`.
+- **`Resources`:** declara as funções e a layer:
+  - **`LambdaExtract`** (`lambda_extract_bronze`): `CodeUri: lambda_extract/`, `Handler: lambda_function.handler`, variáveis `SECRET_NAME`/`S3_BUCKET`, `VpcConfig` com sub-redes e grupo de segurança, e políticas `S3CrudPolicy` (bucket) + `AWSSecretsManagerGetSecretValuePolicy` (segredo).
+  - **`PandasPyarrowLayer`** (`alumart-pandas-pyarrow`): layer com pandas e pyarrow para as Lambdas Silver/Gold, compatível com `python3.12`, a partir de `layers/pandas_pyarrow/`.
+  - **`LambdaTransformSilver`** (`lambda_transform_silver`): usa a layer, variáveis `S3_BUCKET` e `GLUE_DATABASE=silver`, políticas de S3 e de Glue (ler/criar/atualizar tabelas e partições).
+  - **`LambdaTransformGold`** (`lambda_transform_gold`): idem, com `MemorySize: 1024` e `GLUE_DATABASE=gold`.
 
-```bash
-sam build
-```
+> **Atenção às políticas:** o template usa `S3CrudPolicy` ampla para o bucket inteiro e ações de Glue com `Resource: "*"`. Funciona para estudo, mas **não é política de privilégio mínimo** por prefixo/recurso — em ambiente corporativo, restrinja.
 
-### Início do Deploy Guiado
+### Resultado esperado
 
-O processo de implantação é iniciado de forma interativa com o comando:
+Você consegue apontar, no código, onde cada responsabilidade mora: segredo com cache, conexão, `SELECT *` por tabela, CSV com timestamp na Bronze e retorno com contagens — e, no template, onde cada permissão e variável é declarada.
 
-```bash
-sam deploy --guided
-```
+### Erros comuns
 
-### Configurações do Assistente Interativo
+- **Variável de ambiente ausente:** `os.environ['SECRET_NAME']` sem a variável definida derruba a função na inicialização (`KeyError`). Confira o template/deploy antes de culpar o código.
+- **Sem permissão no segredo:** falta de `secretsmanager:GetSecretValue` aparece como erro de acesso negado na primeira chamada.
+- **Achar que a Bronze é incremental:** não é. Cada execução relê a tabela inteira e grava um CSV novo — reexecutar gera arquivos duplicados em conteúdo (isso volta no Tema 08).
+- **Volume grande em memória:** `fetchall` + CSV em `StringIO` não escala para tabelas grandes. Para o volume do curso, ok; para produção, repense.
 
-Durante o deploy guiado, são inseridos os seguintes valores:
+### Checklist
 
-- **Nome do stack**: data-lake-alumart-dev (salvo como datalake-alumart-dev)
-- **Região**: us-east-2
-- **Nome do segredo (Secrets Manager)**: dev-alumart-database (salvo como dev/alumart/database)
-- **Bucket S3**: Exemplo: alumart-datalake-oscar-576355729000-us-east-2-an
-- **Subnet IDs**: Lista separada por vírgulas. Exemplo: subnet-f90b2c91,subnet-8952cff3,subnet-cf975383
-- **Security Group ID**: Exemplo: sg-6cadc501
-- **Confirmação de mudanças, criação de role e habilitação de Disable rollback**.
-- **Salvamento das respostas em samconfig.toml**.
+- [ ] Sei explicar o papel de `json`, `logging`, `psycopg2` e `boto3` neste código.
+- [ ] Entendi o cache `_db_secret` e por que ele existe.
+- [ ] Sei o formato exato da chave S3 gravada na Bronze.
+- [ ] Sei onde o `template.yaml` declara parâmetros, variáveis, VPC e políticas.
+- [ ] Sei que a extração é full (`SELECT *`), sem CDC.
 
-#### Geração do `samconfig.toml.`
+---
 
-> **O arquivo samconfig.toml é gerado automaticamente com as configurações definidas, como:**
+## Tema 06 · Deploy da Lambda com AWS SAM
 
-```yaml
-version = 0.1
+### Objetivo
 
-[default.deploy.parameters]
-stack_name = "datalake-alumart-dev"
-# ... outras configurações
-parameter_overrides = "SecretName=\"dev/alumart/database\" S3Bucket=\"alumart-datalake-oscar-576355729000-us-east-2-an\""
-# ...
-```
+Empacotar e implantar as funções com o AWS SAM CLI (`sam build` + `sam deploy --guided`) e verificar a implantação no console.
 
-### Verificação da Implantação
+### Antes de começar
 
-> **Após o deploy, a função extract-bronze é verificada no console da AWS Lambda.**
+- AWS CLI e AWS SAM CLI instalados e autenticados na conta/região do projeto (`us-east-2`); Docker disponível se for usar build em contêiner.
+- Bucket (Tema 02), segredo e endpoints (Tema 04) prontos.
+- Em mãos: nome do segredo, nome do bucket, IDs das sub-redes privadas e do grupo de segurança da Lambda.
 
-- Confirmação do código e bibliotecas carregadas.
-- Verificação das variáveis de ambiente (bucket S3 e nome do segredo).
-- Confirmação dos VPC Endpoints para S3 e Secrets Manager.
+### Passo a passo
 
-## Criando o Glue Crawler da Bronze
+1. Na pasta `AWS/` do projeto, gere o pacote das funções:
 
-### Introdução à Camada Silver
+   ```bash
+   sam build
+   ```
 
-- **Objetivo**: Melhorar a qualidade dos dados, converter para formato Parquet e trabalhar a semântica para facilitar o uso.
-- **Contexto**: Resolver problemas de negócio como valores inconsistentes em dashboards e dificuldade de entendimento dos dados por usuários de negócio.
-- **Função da Camada Silver**: Limpar dados, remover inconsistências e traduzir nomes de objetos e colunas para um consumo mais amigável.
+   (O `README.md` do projeto recomenda `sam validate` antes e `sam build --use-container` para garantir compatibilidade das dependências com o ambiente Linux da Lambda.)
 
-> ### Categorias de Qualidade de Dados
->
-> - **Completude**: Verificar se campos obrigatórios não estão vazios ou nulos.
-> - **Unicidade**: Garantir que dados não estejam duplicados, usando chaves primárias para desduplicação.
-> - **Validade**: Checar se os valores estão dentro do domínio esperado e respeitam o formato (ex: sem valores negativos onde não deveria haver).
-> - **Integridade Referencial**: Verificar relações entre tabelas para evitar registros órfãos (ex: venda de produto inexistente). No data lake, não há restrição, mas sim validação.
-> - **Consistência**: Assegurar que dados relacionados são coerentes (ex: total da venda coincide com a soma dos itens).
-> - **Temporalidade**: Validar se as datas são válidas e fazem sentido no tempo (ex: sem vendas futuras indevidas).
+2. Inicie o deploy guiado (interativo):
 
-### Configuração na AWS para Validações com Athena
+   ```bash
+   sam deploy --guided
+   ```
 
-- **Ferramenta**: AWS Athena para consultar dados no S3 com SQL.
-- **Região**: Ohio, us-east-2.
-- **Serviço Principal**: AWS Glue.
+3. Responda ao assistente interativo. Valores usados no curso (adapte aos seus):
+   - **Nome do stack:** `datalake-alumart-dev`.
+   - **Região:** `us-east-2`.
+   - **Nome do segredo:** `dev/alumart/database`.
+   - **Bucket S3:** `<seu-bucket>`.
+   - **Subnet IDs:** lista separada por vírgulas — `subnet-<id>,subnet-<id>,subnet-<id>`.
+   - **Security Group ID:** `sg-<id>`.
+   - Confirmação de mudanças, criação de role e habilitação de **Disable rollback**.
+   - **Salvar as respostas em `samconfig.toml`** para os próximos deploys não perguntarem tudo de novo.
 
-### Criando o Database Bronze no Glue
+4. O `samconfig.toml` é gerado automaticamente com as configurações definidas, por exemplo:
 
-- **Caminho**: Data Catalog > Databases > Add database.
-- **Nome do Database**: bronze
-- **Objetivo**: Expor os dados do data lake para consumo no Athena.
+   ```toml
+   version = 0.1
 
-### Ajustando Configurações do Lake Formation
+   [default.deploy.parameters]
+   stack_name = "datalake-alumart-dev"
+   # ... outras configurações
+   parameter_overrides = "SecretName=\"dev/alumart/database\" S3Bucket=\"<seu-bucket>\""
+   ```
 
-- **Desabilitação**: Não usar Lake Formation para este projeto, mas sim permissões do IAM.
-- **Configuração**: Acessar AWS Lake Formation > Data Catalog Settings e habilitar:
-- Use only IAM access control for new database
-- Use only IAM access control for new tables in new database
-- Importância: Garantir que o controle de acesso seja feito exclusivamente pelo IAM.
+5. **Verificação da implantação:** após o deploy, abra a função de extração (`lambda_extract_bronze`) no console da AWS Lambda e confirme:
+   - Código e bibliotecas carregados.
+   - Variáveis de ambiente corretas (bucket S3 e nome do segredo).
+   - VPC Endpoints de S3 e Secrets Manager presentes (Tema 04).
 
-### Criando o Crawler do Glue para a Camada Bronze
+6. Para invocar manualmente após o deploy (exemplo do `README.md` do projeto):
 
-- **Caminho**: Data Catalog > Crawlers > Create crawler.
-- **Nome do Crawler**: alumart-bronze
-Função do Crawler: Examinar o bucket S3 na pasta "bronze", identificar arquivos e sua - estrutura automaticamente, criando tabelas no Data Catalog.
-Configuração S3 Path: `s3://alumart-datalake-oscar-576355729000-us-east-2-an/bronze/` - (exemplo de URI).
-- **Permissões**: Criar uma nova função IAM: `AWSGlueServiceRole-alumart-crawler`.
-- **Database de Destino**: Selecionar bronze.
-- **Agendamento**: Sob demanda (On demand) para controle manual e evitar custos desnecessários.
-- **Execução**: Clicar em Run crawler e aguardar a conclusão (ex: 43 segundos para 5 tabelas).
+   ```bash
+   aws lambda invoke --function-name lambda_extract_bronze \
+     --cli-binary-format raw-in-base64-out --payload '{}' extract-result.json
+   ```
 
-#### Contextualizando o Serviço Glue
+### Resultado esperado
 
-- Funções: ETL com Spark (serverless), catalogação de dados (equivalente a Hive metastore), registro de tabelas e esquemas.
+Stack `datalake-alumart-dev` implantada, funções visíveis no console com código, variáveis e VPC corretos, e uma invocação de teste gravando os cinco CSVs em `bronze/<tabela>/` no bucket.
 
-### Configurando o Athena para Consultas
+### Erros comuns
 
-- **Acesso**: Pesquisar Athena na barra de busca.
-- **Configuração Inicial**: Definir um local no S3 para salvar os resultados das consultas.
-- **Caminho** para Resultados: Adicionar athena-results ao bucket do data lake (ex: `s3://alumart-datalake-oscar-576355729000-us-east-2-an/athena-results/`).
-- **Verificação**: No menu lateral esquerdo do Athena, o catálogo, o database bronze e as tabelas com suas colunas e tipos já devem estar visíveis.
+- **Parâmetro com valor de outro ambiente:** bucket, sub-redes ou grupo de segurança copiados do exemplo do curso não existem na sua conta. Use sempre os IDs do seu ambiente.
+- **`samconfig.toml` versionado com valores reais:** ele guarda os parâmetros do deploy. Confira o conteúdo antes de commitar; valores de conta/rede não precisam ir para o repositório.
+- **Deploy sem confirmar mudanças:** no modo guiado, leia o changeset antes de confirmar — é ele que mostra o que será criado/alterado (e cobrado).
+- **Rollback desabilitado sem perceber:** com Disable rollback, uma falha no meio do deploy pode deixar recursos pela metade para limpar manualmente.
 
-#### Testando a Consulta no Athena
+### Checklist
 
-- **Exemplo de Consulta**: Clicar nos três pontos ao lado do nome da tabela e escolher "View table".
-- **Sintaxe**: `SELECT * FROM "bronze"."erp_fn_pgto" limit 10;`
-- **Resultado**: Valida a funcionalidade da consulta e a exibição dos dados.
+- [ ] `sam build` concluído sem erro (idealmente com `--use-container`).
+- [ ] `sam deploy --guided` concluído com os parâmetros do meu ambiente.
+- [ ] `samconfig.toml` gerado e revisado antes de versionar.
+- [ ] Função conferida no console: código, variáveis de ambiente e VPC.
+- [ ] Invocação de teste gravou os CSVs da Bronze no S3.
 
-Próximos Passos
+---
 
-- Explorar os dados no Athena.
-- Realizar as validações de qualidade.
-- Implementar as validações em consultas SQL no processo de transformação.
+## Tema 07 · Glue Crawler da Bronze e primeiras consultas no Athena
 
-## Contextualização da Análise Exploratória e Governança de Dados
+### Objetivo
 
-A importância de dados de qualidade para evitar decisões prejudiciais. Dados ruins são piores do que a ausência de dados, pois geram uma falsa confiança. A governança de dados é crucial para garantir consistência, integridade e validade.
+Catalogar os CSVs da Bronze no AWS Glue Data Catalog (database `bronze` + crawler) e consultar os dados com SQL no Athena — a base para as validações de qualidade do Tema 08 e para a Silver do Tema 09.
 
-### Inspecionando Colunas no Athena e Mapeando Tipos
+### Antes de começar
 
-- O primeiro passo é analisar as colunas das tabelas no Athena para identificar tipos de dados inadequados.
+- CSVs da Bronze já gravados no S3 (Tema 06).
+- Região `us-east-2` (Ohio) selecionada no console.
 
-  **Exemplo**: `dtpagamento` como `string` em vez de `date`. A conversão para o tipo date é importante para particionamento e melhor uso em ferramentas de visualização.
+### Conceitos centrais
 
-- Executando Checagens Iniciais de Duplicidade e Custo no Athena
+- **Para onde estamos indo (Silver):** melhorar a qualidade dos dados, converter para **Parquet** e trabalhar a **semântica** para facilitar o uso — resolver valores inconsistentes em dashboards e a dificuldade de entendimento dos dados por usuários de negócio. A Silver limpa, remove inconsistências e traduz nomes de objetos e colunas para um consumo mais amigável.
+- **AWS Glue:** além de ETL com Spark (serverless), faz a **catalogação de dados** (equivalente a um Hive metastore): registro de tabelas e esquemas no Data Catalog.
+- **Crawler:** examina o bucket S3, identifica arquivos e estrutura automaticamente e cria as tabelas no Data Catalog.
+- **Athena:** consulta dados no S3 com SQL, usando o catálogo do Glue para saber onde estão as tabelas e quais são as colunas/tipos.
 
-  Consultas SQL são usadas para validar a qualidade dos dados.
+### Passo a passo — criar o database `bronze` no Glue
 
-#### Exemplo de checagem de duplicidade
+1. Acesse o **AWS Glue** e vá em **Data Catalog → Databases → Add database**.
+2. **Nome do database:** `bronze`.
+3. Objetivo: expor os dados do Data Lake para consumo no Athena.
+
+### Passo a passo — ajustar o Lake Formation
+
+Neste projeto **não se usa o Lake Formation** para controle de acesso, e sim permissões do **IAM**:
+
+1. Acesse **AWS Lake Formation → Data Catalog Settings**.
+2. Habilite:
+   - *Use only IAM access control for new database*
+   - *Use only IAM access control for new tables in new database*
+3. Isso garante que o controle de acesso seja feito exclusivamente pelo IAM.
+
+### Passo a passo — criar e rodar o crawler da Bronze
+
+1. Em **Data Catalog → Crawlers → Create crawler**.
+2. **Nome do crawler:** `alumart-bronze`.
+3. **Fonte de dados:** caminho S3 `s3://<seu-bucket>/bronze/`.
+4. **Permissões:** criar uma nova função IAM — `AWSGlueServiceRole-alumart-crawler`.
+5. **Database de destino:** `bronze`.
+6. **Agendamento:** **sob demanda (On demand)**, para controle manual e evitar custos desnecessários.
+7. Clique em **Run crawler** e aguarde a conclusão (no curso: **43 segundos para as 5 tabelas**).
+
+> **Nota do projeto:** o histórico do repositório registra catalogação manual após um bloqueio no crawler — ou seja, o crawler é o caminho do curso, mas não é requisito lógico da transformação: o que a Silver precisa é das tabelas bronze catalogadas (o schema do catálogo participa da conversão de tipos) e do database `silver` criado.
+
+### Passo a passo — configurar o Athena e testar
+
+1. Pesquise **Athena** na barra de busca.
+2. Na configuração inicial, defina o local no S3 para salvar os resultados das consultas: `s3://<seu-bucket>/athena-results/`.
+3. No menu lateral esquerdo do Athena, confira se o catálogo, o database `bronze` e as tabelas com colunas e tipos já estão visíveis.
+4. Teste uma consulta: clique nos três pontos ao lado do nome da tabela e escolha **"View table"**, ou rode direto:
+
+   ```sql
+   SELECT * FROM "bronze"."erp_fn_pgto" LIMIT 10;
+   ```
+
+### Resultado esperado
+
+Database `bronze` com as cinco tabelas catalogadas, Athena configurado com pasta de resultados e a consulta de teste exibindo as linhas de pagamentos.
+
+**Próximos passos (Tema 08):** explorar os dados no Athena, realizar as validações de qualidade e implementar essas validações em SQL no processo de transformação.
+
+### Erros comuns
+
+- **Athena sem local de resultados:** sem a pasta `athena-results/` configurada, nenhuma consulta roda.
+- **Permissão negada no catálogo:** se o Lake Formation estiver controlando o acesso, as consultas falham mesmo com IAM correto. Confira os dois ajustes de "Use only IAM access control".
+- **Crawler agendado sem querer:** agendamento automático roda (e cobra) sem você pedir. Neste projeto, sob demanda.
+- **Tabela catalogada com tipo errado:** o crawler infere tipos do CSV; datas podem virar `string` (Tema 08). Não é erro do crawler — é o dado bruto sendo bruto.
+
+### Checklist
+
+- [ ] Database `bronze` criado no Glue Data Catalog.
+- [ ] Lake Formation configurado para controle só por IAM.
+- [ ] Crawler `alumart-bronze` criado (sob demanda) e executado com sucesso.
+- [ ] Athena configurado com `athena-results/` e consulta de teste retornando linhas.
+
+---
+
+## Tema 08 · Análise exploratória e governança: qualidade de dados na Bronze
+
+### Objetivo
+
+Inspecionar a Bronze no Athena, mapear os problemas de qualidade por categoria e definir as regras que a Silver vai implementar. Dados ruins são piores que a ausência de dados: geram **falsa confiança** e decisões prejudiciais. Governança aqui é garantir consistência, integridade e validade antes de qualquer dashboard.
+
+### Antes de começar
+
+- Bronze catalogada e consultável no Athena (Tema 07).
+- As cinco tabelas e suas chaves em mente (tabela do início deste documento).
+
+### Conceito central: as seis categorias de qualidade
+
+| Categoria | O que verificar | Exemplo neste projeto |
+|---|---|---|
+| **Completude** | Campos obrigatórios não vazios/nulos | E-mail de cliente nulo |
+| **Unicidade** | Sem duplicados; chaves primárias para deduplicação | Pedidos duplicados por reprocessamento |
+| **Validade** | Valores dentro do domínio e do formato esperados | Quantidade negativa, status fora do domínio |
+| **Integridade referencial** | Relações entre tabelas sem registros órfãos | Item de pedido de produto inexistente |
+| **Consistência** | Dados relacionados coerentes entre si | Total da venda = soma dos itens |
+| **Temporalidade** | Datas válidas e que fazem sentido no tempo | Venda futura indevida, data como `string` |
+
+No Data Lake não há restrição de banco (FK, CHECK) barrando o dado ruim: há **validação** — e é isso que este tema faz, consulta a consulta.
+
+### Passo a passo — inspecionar colunas e tipos
+
+1. Analise as colunas das tabelas no Athena procurando tipos inadequados.
+2. Exemplo encontrado: campo de data de pagamento como **`string`** em vez de **`date`**. Converter para `date` importa para particionamento e para o uso em ferramentas de visualização.
+3. Mapeamento dos campos de data feito no curso:
+
+   | Tabela | Campo | Tipo atual | Tipo correto |
+   |---|---|---|---|
+   | `erp_ov_cabe` | `dt_ov` | string | date |
+   | `erp_fn_pgto` | `dt_pgto` | string | date |
+
+   Campos de data como string são uma **criticidade média** que exige conversão na Silver.
+
+### Passo a passo — checagens de duplicidade (unicidade)
+
+Checagem simples, comparando total × distintos da chave:
 
 ```sql
-SELECT COUNT(*) as total,
-    COUNT(DISTINCT nr_ov) as distintos
-FROM bronze.erp_ov_cabe
-
--- Resultado: total: 2500, distintos: 500. Isso indica um fator de duplicação de 5 vezes.
+SELECT COUNT(*) AS total,
+       COUNT(DISTINCT nr_ov) AS distintos
+FROM bronze.erp_ov_cabe;
+-- Resultado no curso: total 2500, distintos 500 → fator de duplicação de 5x.
 ```
 
-O custo do Athena é determinado pela quantidade de dados varridos (5 dólares por TB varrido). Estratégias como particionamento podem reduzir custos e acelerar consultas.
-
-### Verificando Unicidade com Chave Composta em Pagamentos
-
-Para tabelas com chaves compostas, a verificação de unicidade é feita combinando os campos da chave.
-
-**Exemplo**:
+Para tabelas de **chave composta**, a unicidade combina os campos da chave:
 
 ```sql
-SELECT COUNT(*) as total,
-    COUNT(DISTINCT id_pgto) as distintos,
-    COUNT(DISTINCT CONCAT(CAST(nr_ov AS VARCHAR), '-',
-    CAST(nr_parcela AS VARCHAR))) as distintos_ov_parcela
-FROM bronze.erp_fn_pgto
+SELECT COUNT(*) AS total,
+       COUNT(DISTINCT id_pgto) AS distintos,
+       COUNT(DISTINCT CONCAT(CAST(nr_ov AS VARCHAR), '-',
+                             CAST(nr_parcela AS VARCHAR))) AS distintos_ov_parcela
+FROM bronze.erp_fn_pgto;
 ```
 
-### Consolidando Checagens de Qualidade em Produtos
-
-Consultas podem consolidar várias checagens de qualidade em uma única execução.
-
-**Exemplo**:
+Sumarizando as duplicidades de todas as tabelas de uma vez:
 
 ```sql
-SELECT COUNT(*) as total,
-    COUNT(DISTINCT cod_prod) as distintos,
-    SUM(CASE WHEN ds_prod IS NULL OR ds_prod = '' THEN 1 ELSE 0 END) as nome_nulo,
-    SUM(CASE WHEN vl_preco IS NULL THEN 1 ELSE 0 END) as preco_nulo,
-    SUM(CASE WHEN vl_custo IS NULL THEN 1 ELSE 0 END) as custo_nulo,
-    SUM(CASE WHEN qt_estq < 0 THEN 1 ELSE 0 END) as estoque_negativo,
-    SUM(CASE WHEN vl_preco < vl_custo THEN 1 ELSE 0 END) as preco_menor_custo,
-    SUM(CASE WHEN st_ativo NOT IN (0,1) THEN 1 ELSE 0 END) as st_invalido
-FROM bronze.erp_it_prod
-```
-
-### Orquestrando Validações com o Assistente e Refinando o Prompt
-
-> Assistentes de IA podem acelerar a análise de qualidade de dados. É fundamental refinar o prompt para especificar o database e a engine (AWS Athena).
-
-**Exemplo de prompt refinado**:
-
-```md
-Você é um engenheiro de dados especialista, que deve realizar uma análise exploratória nos dados do datalake alumart disponíveis no database bronze no AWS ATHENA na conta AWS e deve identificar problemas de qualidade nos dados. Sejam de campos com tipos indevidos ou problemas de:
-
-Completude, Unicidade, Validade, Intrigridade referencial, Consistencia, Temporalidade.
-
-Retorne um relatório trazendo as informações organizadas por criticidade e a referencia para que eu possa validar as informações do relatório.
-```
-
-### Acompanhando a Execução no Athena e Sumarizando Duplicidades
-
-O assistente executa múltiplas consultas no Athena para verificar a qualidade dos dados.
-
-- Exemplo de sumarização de duplicidades em todas as tabelas:
-
-```sql
-SELECT 'erp_hp_clie' as tabela, COUNT(*) as total, COUNT(DISTINCT cod_clie) as unicos FROM bronze.erp_hp_clie
+SELECT 'erp_hp_clie' AS tabela, COUNT(*) AS total, COUNT(DISTINCT cod_clie) AS unicos FROM bronze.erp_hp_clie
 UNION ALL SELECT 'erp_it_prod', COUNT(*), COUNT(DISTINCT cod_prod) FROM bronze.erp_it_prod
 -- ... e assim por diante para as outras tabelas
 ```
 
-### Avaliando o Relatório e Diagnosticando Duplicações por Reprocessamento
+**Diagnóstico do curso:** duplicação sistêmica (fator de 5x) causada por **reprocessamento** — múltiplos arquivos com o mesmo conteúdo gerados na Bronze (evidência: 5 arquivos por prefixo em `bronze/*/`, todos com timestamp diferente e mesmo conteúdo). É a consequência direta da extração full do Tema 05: cada execução grava um CSV novo sem apagar o anterior. A correção é **deduplicar na Silver** pelas chaves primárias.
 
-O relatório do assistente detalha problemas de qualidade. A duplicação sistêmica (ex: fator de 5 vezes) pode ser causada por reprocessamento, onde múltiplos arquivos com o mesmo conteúdo são gerados.
+> **Custo do Athena:** cobrado pela quantidade de dados varridos (**US$ 5 por TB varrido**, referência do curso). Particionamento reduz custo e acelera consultas — mais um motivo para a Silver/Gold serem Parquet particionado, e não CSV solto.
 
-Evidência: `s3://alumart-datalake-oscar-576355729000-us-east-2-an/bronze/*/ -- 5 arquivos por prefixo, todos com timestamp diferente e mesmo conteúdo.`
+### Passo a passo — consolidar checagens em uma consulta (produtos)
 
-### Padronizando Domínios de Pagamento e Status
-
-Problemas de consistência, como variações de grafia em campos de pagamento (Boleto/boleto) ou status, exigem padronização.
-
-- Exemplo de inspeção de cd_pgto:
+Várias checagens de qualidade em uma única execução:
 
 ```sql
-SELECT cd_pgto, COUNT(*) as total
-FROM bronze.erp_ov_cabe
-GROUP BY cd_pgto ORDER BY total DESC;
+SELECT COUNT(*) AS total,
+       COUNT(DISTINCT cod_prod) AS distintos,
+       SUM(CASE WHEN ds_prod IS NULL OR ds_prod = '' THEN 1 ELSE 0 END) AS nome_nulo,
+       SUM(CASE WHEN vl_preco IS NULL THEN 1 ELSE 0 END) AS preco_nulo,
+       SUM(CASE WHEN vl_custo IS NULL THEN 1 ELSE 0 END) AS custo_nulo,
+       SUM(CASE WHEN qt_estq < 0 THEN 1 ELSE 0 END) AS estoque_negativo,
+       SUM(CASE WHEN vl_preco < vl_custo THEN 1 ELSE 0 END) AS preco_menor_custo,
+       SUM(CASE WHEN st_ativo NOT IN (0, 1) THEN 1 ELSE 0 END) AS st_invalido
+FROM bronze.erp_it_prod;
 ```
 
-### Verificando Integridade Referencial entre Itens e Produtos
+### Passo a passo — usar um assistente de IA sem perder o controle
 
-A integridade referencial verifica se os dados em uma tabela têm correspondência em outra.
+Assistentes de IA podem acelerar a análise de qualidade — desde que o prompt seja refinado, especificando o **database** e a **engine** (AWS Athena). Prompt refinado usado no curso:
 
-- Exemplo de checagem de itens órfãos:
+```md
+Você é um engenheiro de dados especialista, que deve realizar uma análise
+exploratória nos dados do datalake alumart disponíveis no database bronze
+no AWS ATHENA na conta AWS e deve identificar problemas de qualidade nos
+dados. Sejam de campos com tipos indevidos ou problemas de:
+
+Completude, Unicidade, Validade, Integridade referencial, Consistência,
+Temporalidade.
+
+Retorne um relatório trazendo as informações organizadas por criticidade e
+a referência para que eu possa validar as informações do relatório.
+```
+
+O assistente executa múltiplas consultas no Athena e devolve o relatório por criticidade. **Valide cada achado com a consulta de referência** antes de transformar em regra — o relatório é hipótese, a consulta é a prova.
+
+### Passo a passo — domínios, integridade e validade
+
+**Padronizar domínios** (pagamento e status): variações de grafia como `Boleto`/`boleto` exigem normalização. Primeiro inspecione os valores distintos:
+
+```sql
+SELECT cd_pgto, COUNT(*) AS total
+FROM bronze.erp_ov_cabe
+GROUP BY cd_pgto
+ORDER BY total DESC;
+```
+
+**Integridade referencial** — itens órfãos (produto que não existe no cadastro):
 
 ```sql
 SELECT i.nr_ov, i.cod_prod, i.qt_item, i.vl_unit
@@ -672,11 +868,7 @@ WHERE NOT EXISTS (SELECT 1 FROM bronze.erp_it_prod p WHERE p.cod_prod = i.cod_pr
 LIMIT 50;
 ```
 
-### Detectando Quantidades e Valores Inválidos e Pagamentos Inconsistentes
-
-Validade de dados, como quantidades negativas ou nulas em itens, e valores unitários inconsistentes, são verificadas.
-
-Exemplo de quantidades inválidas:
+**Validade** — quantidades negativas ou nulas e valores unitários inconsistentes:
 
 ```sql
 SELECT nr_ov, cod_prod, qt_item, vl_unit, vl_tot_item
@@ -685,225 +877,333 @@ WHERE qt_item IS NULL OR qt_item <= 0
 GROUP BY nr_ov, cod_prod, qt_item, vl_unit, vl_tot_item;
 ```
 
-### Mapeando Campos de Data e Outras Criticidades Médias
-
-Campos de data armazenados como string são uma criticidade média que exige conversão.
-
-- Mapeamento de campos de data:
-
-| Tabela      | Campo   | Tipo atual | Tipo correto |
-| ----------- | ------- | ---------- | ------------ |
-| erp_ov_cabe | dt_ov   | string     | date         |
-| erp_fn_pgto | dt_pgto | string     | date         |
-
-### Aplicando Validações com Expressões Regulares
-
-Expressões regulares são úteis para validar formatos de dados, como e-mails e CPF/CNPJ.
-
-- Exemplo de validação de e-mails:
+**Formato com expressão regular** — e-mails inválidos (o mesmo raciocínio vale para CPF/CNPJ):
 
 ```sql
 SELECT cod_clie, nm_clie, ds_email
 FROM bronze.erp_hp_clie
 WHERE ds_email IS NOT NULL
-AND NOT REGEXP_LIKE(ds_email, '^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}')
+  AND NOT REGEXP_LIKE(ds_email, '^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}')
 GROUP BY cod_clie, nm_clie, ds_email;
 ```
 
-### Resumindo Recomendações e Definindo Próximos Passos
+### Resultado esperado — recomendações e decisão
 
-As recomendações incluem:
+As recomendações consolidadas do tema:
 
-- Implementar deduplicação.
-- Normalizar domínios.
-- Converter tipos de dados.
-- Investigar inconsistências com a área de negócio.
-- A decisão é não passar registros inválidos para a camada Silver, garantindo 100% de consistência. O próximo passo é implementar essas regras em um AWS Lambda.
+1. Implementar **deduplicação** pelas chaves primárias.
+2. **Normalizar domínios** (status, canal, forma de pagamento, categoria).
+3. **Converter tipos** (datas `string` → `date`, numéricos).
+4. **Investigar inconsistências com a área de negócio** antes de decidir sozinho.
+5. **Decisão:** não passar registros inválidos para a camada Silver, garantindo 100% de consistência do que entra. O próximo passo é implementar essas regras em uma AWS Lambda (Tema 09).
 
-## Criando o Lambda da Silver
+### Erros comuns
 
-Objetivo Principal Implementar uma função AWS Lambda para transformar dados da camada Bronze para a camada Silver, focando na garantia de qualidade. O desenvolvimento será assistido por IA usando Cloud Code.
+- **Confundir duplicação com dado novo:** total muito maior que distintos na chave = reprocessamento até prova em contrário. Confira os arquivos no prefixo do S3 antes de culpar a origem.
+- **Aceitar o relatório da IA sem validar:** exija a consulta de referência de cada achado e rode você mesmo.
+- **Corrigir domínio sem olhar os distintos:** normalizar `Boleto`/`boleto` sem listar todos os valores esconde o `BOLETO ` com espaço e o `bol.` abreviado.
+- **Varrer a Bronze inteira a toda hora:** Athena cobra por dado varrido. CSV sem partição é o formato mais caro de consultar — valide com critério e migre logo para Parquet particionado.
 
-### Definição da Persona e Stack Tecnológica
+### Checklist
 
-- **Persona**: Engenheiro de dados especialista, responsável pela camada Silver, focado em código limpo, reutilizável e performático. Deve usar a memória para contextualização do projeto e problemas de qualidade mapeados na Bronze.
-- **Stack**: AWS via MCP, Python, Pandas, Parquet, AWS Lambda, AWS Lambda Layers, AWS Athena.
+- [ ] Sei as seis categorias de qualidade e um exemplo de cada neste projeto.
+- [ ] Rodei a checagem total × distintos e sei explicar o fator de duplicação.
+- [ ] Mapeei os campos de data `string` que viram `date` na Silver.
+- [ ] Inspecionei domínios (status/canal/pagamento) e itens órfãos.
+- [ ] Validei e-mails com regex e sei as cinco recomendações finais.
 
-### Princípios de Código (Config-first)
+---
 
-- **Config-first, não script-first**: Um único Lambda Silver parametrizável. As diferenças entre tabelas são gerenciadas por um dicionário TABLE_CONFIG, não por scripts separados. Novas regras de transformação são adicionadas como chaves no config da tabela.
+## Tema 09 · Criando a Lambda da Silver (qualidade + Parquet)
 
-```sh
-TABLE_CONFIG = {
-    "nome_tabela": {
-        # ... configurações específicas da tabela ...
-    }
-}
+### Objetivo
+
+Implementar a Lambda que transforma Bronze → Silver garantindo qualidade: deduplicação, conversão de tipos e datas, padronização de domínios, validações de formato, flags, nomes de negócio e saída em Parquet catalogada no Glue. O desenvolvimento no curso foi assistido por IA ("Cloud Code", nas anotações).
+
+### Antes de começar
+
+- Regras de qualidade definidas no Tema 08.
+- Tabelas bronze catalogadas no Glue (o schema do catálogo participa da conversão de tipos) e database `silver` criado.
+- Layer pandas + pyarrow disponível (declarada no `template.yaml`, Tema 05).
+
+### Conceitos centrais — persona e stack
+
+- **Persona (para o assistente de IA):** engenheiro de dados especialista, responsável pela camada Silver, focado em código limpo, reutilizável e performático; deve usar a memória para contextualização do projeto e dos problemas de qualidade mapeados na Bronze.
+- **Stack:** AWS via MCP, Python, Pandas, Parquet, AWS Lambda, Lambda Layers, AWS Athena.
+
+### Conceitos centrais — princípios de código (config-first)
+
+1. **Config-first, não script-first:** uma única Lambda Silver parametrizável. As diferenças entre tabelas são gerenciadas por um dicionário de configuração (`TABLE_CONFIG`), não por scripts separados. Novas regras entram como chaves no config da tabela. No código final, essa configuração é versionada em `lambda_transform_silver/table_config.json` e carregada por `config.py`.
+2. **Remover linha é último recurso:**
+   1. Nullificar o campo inválido e manter a linha.
+   2. Marcar com flag booleana na própria linha.
+   3. Remover a linha apenas se for estruturalmente inútil — e a remoção deve ser documentada no código.
+3. **Validação cross-table não é responsabilidade de um único Lambda:** inconsistências que exigem JOIN entre tabelas viram uma coluna flag na Silver (ex.: `flag_sem_pgto: bool`). A resolução final ocorre na Gold.
+4. **Falhas silenciosas são proibidas:** transformação que não pode ser aplicada resulta em `pd.NA` no campo, nunca em exceção — e a Lambda **loga a contagem** de valores não convertidos.
+5. **Processamento incremental:** ler apenas os dados novos da Bronze. Para tabelas com campo de data relevante, particionar por `YEAR/MONTH`. No código, a Silver seleciona os arquivos cujo nome contém a **data UTC do dia anterior (D−1)** — ou seja, uma extração feita hoje só é consumida pela Silver de amanhã, e o evento não permite substituir a data de referência (sem backfill parametrizado).
+6. **Caminho de saída:** `silver/{tabela}/{particionamento}/nome_tabela_{ts}.parquet` (ex.: `silver/clientes/.../clientes_{ts}.parquet`).
+
+### Passo a passo — a estrutura do `TABLE_CONFIG`
+
+Um dicionário por tabela define as regras de transformação e validação:
+
+| Chave | Para que serve |
+|---|---|
+| `output_name` | Nome de negócio da tabela na Silver (ex.: `erp_hp_clie` → `clientes`) |
+| `pk_cols` | Chaves primárias para deduplicação |
+| `date_cols` | Colunas de data para conversão |
+| `col_mappings` | Renomeação de colunas e normalização de domínio (ex.: `"cd_status": {"pago": "PAGO", "Pago": "PAGO"}`, com fallback para `.str.upper()`) |
+| `drop_null_fk` | Colunas FK em que a linha é removida se nula/vazia |
+| `validity_filters` | Filtros numéricos para remover linhas (ex.: `{"col": "qtd", "op": ">", "val": 0}`) |
+| `format_validations` | Validações de formato que nullificam o campo (ex.: `{"col": "email", "type": "email"}`) |
+| `cross_table_flags` | Checks entre tabelas que adicionam colunas flag |
+| `computed_flags` | Flags calculadas dentro da própria tabela |
+| `partition_col` | Coluna de particionamento da saída |
+| `log_dedup` | Registro da deduplicação no log de qualidade |
+
+A ordem de processamento das tabelas importa (verificações cross-table usam o cache do que já foi processado): no `table_config.json`, `processing_order` é clientes → produtos → pagamentos → pedidos → itens.
+
+### Passo a passo — o fluxo de tratamento (ordem das regras)
+
+Conforme o `README.md` do projeto e `transforms.py`:
+
+1. Leitura e concatenação dos CSVs de D−1.
+2. Conversão de tipos a partir do schema bronze do catálogo (`apply_schema_casts_from_bronze`).
+3. Renomeações e normalização de domínios (`apply_col_mappings`) — **antes** de qualquer validação.
+4. Deduplicação pelas chaves configuradas (`apply_dedup`).
+5. Remoção de referências nulas (`apply_drop_null_fk`) e validação de formatos (`apply_format_validations` — e-mail, CPF/CNPJ; validar formato não comprova existência nem regularidade cadastral do documento).
+6. Conversão de datas (`apply_date_conversions`; formatos aceitos no código: `%Y-%m-%d`, `%d/%m/%Y`, `%d-%m-%Y`, `%Y%m%d`).
+7. Cálculo de flags, inclusive verificações entre tabelas (`apply_cross_table_flags`, `apply_computed_flags`).
+8. Filtros de validade (`apply_validity_filters`) e escrita em **Parquet com compressão Snappy**.
+9. Registro das tabelas e partições no Glue (`catalog.py`).
+
+### Passo a passo — métricas obrigatórias do handler
+
+O handler retorna um dicionário com métricas **por tabela** processada:
+
+- `rows_bronze` — total lido;
+- `rows_after_dedup` — após a deduplicação;
+- `rows_removed_fk` — removidos por FK nula;
+- `rows_removed_filter` — removidos pelos `validity_filters`;
+- `fields_nullified` — campos nullificados pelas `format_validations`;
+- `date_parse_failures` — valores de data que viraram `pd.NA`;
+- `s3_key` — caminho do arquivo Silver gerado.
+
+Cada tabela pode retornar status `ok`, `no_data` ou `error`.
+
+> **Armadilha registrada no projeto:** o status HTTP 200 da Silver **não garante** o sucesso de todas as tabelas. Ler `body.tables` faz parte da validação — sempre.
+
+### Passo a passo — log de qualidade de dados (obrigatório)
+
+Toda linha removida ou campo nullificado é registrado em um arquivo de log no Data Lake:
+
+- **Destino:** `silver/data_quality_log/{tabela}/{tabela}_{timestamp}.parquet`
+- **Schema obrigatório:** `table_name`, `run_timestamp`, `source_s3_key`, `row_original` (JSON da linha original), `validation_step`, `field_name`, `field_value`, `action_taken` (`"row_removed"` ou `"field_nullified"`).
+- **Regras:** o log **nunca** pode bloquear a escrita da Silver e deve ser consultável via Athena.
+
+### Passo a passo — tratamento semântico e renomeações
+
+A Silver usa **nomes de negócio**, não nomes técnicos do ERP:
+
+- **Renomeação de tabelas:** controlada por `output_name` no config — `erp_hp_clie` → `clientes`, `erp_it_prod` → `produtos`, `erp_ov_cabe` → `pedidos`, `erp_ov_item` → `itens_pedido`, `erp_fn_pgto` → `pagamentos`.
+- **Renomeação de colunas:** controlada por `col_mappings` (`{original: novo}`).
+- **Regras semânticas obrigatórias:** `col_mappings` é aplicado **antes** de qualquer validação; `pk_cols` e `date_cols` usam os nomes **pós-mapeamento**; e o `row_original` do log de qualidade grava a linha já com os nomes Silver.
+
+### Código — invocação manual da Silver
+
+```bash
+aws lambda invoke --function-name lambda_transform_silver \
+  --cli-binary-format raw-in-base64-out --payload '{}' silver-result.json
 ```
 
-- **Remover linha é último recurso**:
+(Lembre: ela depende da existência de arquivos da Bronze com a data de D−1 no nome.)
 
-  1. Nullificar o campo inválido e manter a linha.
-  2. Marcar com flag booleana na própria linha.
-  3. Remover a linha apenas se for estruturalmente inútil. A remoção deve ser documentada no código.
+### Resultado esperado
 
-- **Validação cross-table não é responsabilidade de um único Lambda**: Inconsistências que exigem JOIN entre tabelas devem resultar na adição de uma coluna flag na Silver (ex: `flag_sem_pgto: bool`). A resolução final ocorre na Gold.
+Cinco tabelas Silver em Parquet (`clientes`, `produtos`, `pedidos`, `itens_pedido`, `pagamentos`), catalogadas no database `silver`, com métricas por tabela no retorno, log de qualidade gravado e nenhuma linha removida sem registro.
 
-- **Falhas silenciosas são proibidas**: Transformações que não podem ser aplicadas devem resultar em pd.NA no campo, nunca em exceção. O Lambda deve logar a contagem de valores não convertidos.
+### Erros comuns
 
-**Processamento incremental**: Ler apenas os dados novos da Bronze. Para tabelas com campo de data relevante, particionar por `YEAR/MONTH`.
+- **Rodar a Silver no mesmo dia da extração e achar que quebrou:** ela lê D−1 por desenho. `no_data` hoje pode ser só o calendário.
+- **Confiar no HTTP 200:** confira `body.tables` tabela a tabela.
+- **Remover linha como primeira opção:** a ordem é nullificar → flag → remover (documentado). Remoção silenciosa destrói a rastreabilidade.
+- **Acúmulo de arquivos Silver:** a escrita adiciona arquivos com timestamp sem apagar os anteriores. Isso preserva execuções, mas ler o prefixo inteiro depois pode **repetir registros** entre cargas — a deduplicação da leitura seguinte precisa dar conta disso.
+- **Catálogo bronze ausente ou incompatível:** o schema do Glue participa da conversão de tipos; sem ele, o processamento pode parar.
+- **Data inválida na coluna de particionamento:** pode ficar fora dos grupos gravados — confira `date_parse_failures` nas métricas.
 
-**Caminho de saída**: `silver/{clientes}/{particionamento}/nome_tabela_{ts}.parquet`
+### Checklist
 
-**Estrutura do** `TABLE_CONFIG`. Um dicionário Python que define as regras de transformação e validação para cada tabela, incluindo:
+- [ ] Sei explicar config-first e onde mora o `table_config.json`.
+- [ ] Sei a ordem nullificar → flag → remover e o porquê.
+- [ ] Sei as métricas obrigatórias do handler e a armadilha do HTTP 200.
+- [ ] Sei o destino e o schema do log de qualidade.
+- [ ] Sei os cinco nomes de negócio da Silver e a regra de renomeação antes da validação.
+- [ ] Invoquei a Silver e conferi `body.tables`, Parquets e catálogo.
 
-- **pk_cols**: Chaves primárias para deduplicação.
-- **date_cols**: Colunas de data para conversão.
-- **col_mappings**: Mapeamento de colunas e normalização de domínio (ex: "cd_status": {"pago": "PAGO", "Pago": "PAGO"}), com fallback para .str.upper().
-- **drop_null_fk**: Colunas FK onde a linha deve ser removida se nula/vazia.
-- **validity_filters**: Filtros numéricos para remover linhas (ex: {"col": "qtd", "op": ">", "val": 0}).
-- **format_validations**: Validações de formato para nullificar campos (ex: {"col": "email", "type": "email"}).
-- **cross_table_flags**: Checks cross-table para adicionar colunas flag.
+---
 
-#### **Métricas Obrigatórias do Handler**
+## Tema 10 · Modelando a Gold (esquema estrela)
 
-- O handler do Lambda deve retornar um dicionário com métricas por tabela processada, como:
-  - rows_bronze: total lido
-  - rows_after_dedup: após deduplicação
-  - rows_removed_fk: removidos por FK nula
-  - rows_removed_filter: removidos por validity_filters
-  - fields_nullified: campos nulificados por format_validations
-  - date_parse_failures: valores de data que viraram pd.NA
-  - s3_key: caminho do arquivo Silver gerado
+### Objetivo
 
-### Log de Qualidade de Dados (Obrigatório)
+Transformar a Silver em modelo dimensional — fato de vendas, fato de inventário e dimensões — partindo das perguntas de negócio, e entender como a Lambda Gold constrói cada tabela.
 
-Toda linha removida ou campo nulificado deve ser registrada em um arquivo de log no Data Lake.
+### Antes de começar
 
-- **Destino**: `silver/data_quality_log/{tabela}/{tabela}_{timestamp}.parquet`
-- **Schema obrigatório**: `table_name, run_timestamp, source_s3_key, row_original` (JSON da linha original), `validation_step, field_name, field_value, action_taken` ("row_removed" ou "field_nullified").
-- **Regras**: O log nunca deve bloquear a escrita da Silver. Deve ser consultável via Athena.
+- Silver pronta e catalogada (Tema 09).
+- Documento de modelagem detalhada em mãos: [`lambda_transform_gold/gold_model.md`](lambda_transform_gold/gold_model.md) (reconhecimento da Silver, star schema, linhagem, scripts CTAS para Athena e respostas às 7 perguntas). Este tema resume o raciocínio; o detalhe de colunas mora lá.
 
-### Tratamento Semântico e Renomeações
+### Passo a passo — começar pelas perguntas de negócio
 
-A camada Silver deve usar nomes de negócio, não nomes técnicos do ERP.
+A modelagem nasce das perguntas, não das tabelas. As perguntas mapeadas no curso:
 
-- **Renomeação de tabelas**: Controlada por `output_name no TABLE_CONFIG`.
-  - Ex: erp_hp_clie -> clientes
-- **Renomeação de colunas**: Controlada por `col_mappings: {original: novo}`.
-- **Regras semânticas obrigatórias**: `col_mappings` aplicado antes de qualquer validação. Campos como `pk_cols e date_cols` devem usar os nomes pós-mapeamento. `row_original` no log de qualidade deve gravar a linha com nomes Silver.
+1. **Como evoluíram as receitas ao longo do tempo?** Precisa das datas dos pedidos, dos valores e de segmentação por períodos.
+2. **Qual canal de venda está crescendo ou caindo?** Precisa do canal vinculado a cada venda e da evolução segmentada por canal.
+3. **Quais produtos geram mais receita?** Precisa de quais produtos estão em quais pedidos, dos valores de venda e de agregações por produto.
+4. **Quais clientes geram mais receita?** Precisa dos valores das vendas e de quem são os clientes envolvidos na maior parte dos pedidos.
+5. **Existe sazonalidade?** Momentos em que ocorrem naturalmente compras maiores (férias, Black Friday). Serve para planejar campanhas em períodos baixos e preparar o estoque para picos de demanda.
+6. **Quais meses e trimestres vendem mais?** Precisa das datas das vendas e de agrupamento por mês e trimestre.
+7. (No `gold_model.md` há ainda a sétima: **fins de semana vendem mais que dias úteis?** — com detalhamento por dia da semana.)
 
-## Modelando a Gold
+### Passo a passo — a dimensão de tempo
 
-### Definindo Perguntas de Negócio e Objetivos Analíticos
+Um script preenche os atributos derivados de cada data:
 
-- Como evoluíram as receitas ao longo do tempo? Para responder a essa pergunta, precisamos:
+- se a data é **feriado**;
+- se é **fim de semana**;
+- a qual **dia da semana** pertence;
+- a qual **trimestre** do ano pertence.
 
-  - Das datas dos pedidos que ocorreram (estamos falando de tempo, portanto, precisamos de datas).
-  - Dos valores desses pedidos, pois trataremos de receita.
-  - De uma análise ao longo do tempo, com possibilidade de segmentação por períodos.
+É essa dimensão que permite responder sazonalidade, mês/trimestre e fim de semana sem recalcular calendário em cada consulta.
 
-- Qual canal de venda está crescendo ou caindo? Precisamos:
+### Passo a passo — métricas e granularidade do fato
 
-  - De quais são os canais de venda vinculados a cada venda.
-  - De informações que permitam segmentar a evolução por canal.
+O fato representa o **evento a ser medido**. A métrica central é a **receita líquida**, desdobrada em:
 
-- Quais produtos geram mais receita? Precisamos:
+- receita por canal (canal crescendo ou caindo);
+- receita por produto;
+- receita por cliente;
+- receita por data;
+- receita por dia da semana.
 
-  - De quais produtos estão em quais pedidos.
-  - Dos valores pelos quais esses produtos foram vendidos.
-  - De agregações para somar e entender quais produtos mais vendem e geram mais receita.
+A granularidade é o **nível do item de pedido**, considerando pedidos com `cd_status` igual a `pago` (domínio já padronizado na Silver).
 
-- Quais clientes geram mais receita? Precisamos:
+### Passo a passo — planejar e construir as dimensões
 
-  - Dos valores das vendas.
-  - De quem são as pessoas clientes envolvidas na maior parte dos pedidos.
+Dimensões planejadas a partir da Silver:
 
-- Existe estacionalidade? Estacionalidade é o conceito de momentos em que ocorrem, naturalmente, compras maiores. Por exemplo, em - períodos de férias ou em uma Black Friday (Black Friday), pode haver um volume muito maior de vendas. Queremos verificar se, de fato, hoje existe alguma característica de estacionalidade. A partir disso, podemos:
+- **Dimensão de data/tempo**, com campo para identificar fim de semana;
+- **Dimensão de canal**;
+- **Dimensão de produto**;
+- **Dimensão de cliente**;
+- dados de **nacionalidade**, quando pertinentes às análises.
 
-  - Planejar campanhas para tentar aumentar vendas em períodos mais baixos.
-  - Preparar o estoque para momentos de maior demanda. Portanto, é um ponto muito importante.
+Construção e consolidação:
 
-- Quais meses e trimestres vendem mais? Trata-se de uma análise por mês e por trimestre. Para isso, precisamos:
+- **Cliente:** dados de cliente e vendas por cliente a partir da tabela `clientes` como base da dimensão de cliente.
+- **Produto:** a partir da tabela `produtos`.
+- **Canal:** a partir da coluna de canal de venda da tabela `pedidos`, com `DISTINCT`.
+- **Data:** a partir da tabela `pedidos`, gerando a data do evento (parte de data de `dt_pagto`, nas anotações originais).
 
-  - Das datas das vendas.
-  - De capacidade de agrupar essas datas no conceito de meses e trimestres.
+### Passo a passo — chaves naturais × surrogate keys
 
-### Definindo a dimensão de tempo
+- **Chaves naturais:** chaves primárias do sistema de origem, usadas para deduplicação (ex.: `cod_clie`, `cod_prod`).
+- **Surrogate keys:** chaves artificiais criadas para o ambiente analítico (`customer_key`, `product_key`, `date_key`), otimizando JOINs e refletindo a visão de negócio.
 
-Criamos um script (rotina de código) que preenche atributos derivados, como:
+### Passo a passo — métricas derivadas
 
-- Se a data é um feriado.
-- Se a data é fim de semana.
-- A qual dia da semana a data pertence.
-- A qual trimestre do ano a data pertence.
+Métricas derivadas são calculadas a partir dos dados granulares, já no fato:
 
-### Determinando Métricas e Granularidade do Fato
+- **Receita líquida:** `valor_total_item − desconto_item`.
+- **Frete rateado:** `valor_frete × (valor_item / valor_total_pedido)` — o frete do pedido distribuído entre os itens proporcionalmente ao valor de cada um.
 
-O fato representa o evento a ser medido. A métrica central é a receita líquida, desdobrada em:
+### O esquema estrela resultante
 
-- Receita por canal (canal crescendo ou caindo).
-- Produtos que geram mais receita.
-- Receita por produto.
-- Receita por cliente.
-- Receita por data.
-- Receita por dia da semana
+```text
+                    dim_date
+                        │
+   dim_customers ── fact_sales ── dim_products
+                        │
+                   dim_channels
 
-### Planejando dimensões a partir da camada Silver
+   fact_inventory  (fato separado, snapshots diários)
+```
 
-- Dimensão de data (também chamada dimensão de tempo), com um campo para identificar se é fim de semana.
-- Dimensão de canal.
-- Dimensão de produto.
-- Dimensão de cliente.
-- Dados de nacionalidade, quando pertinentes às análises.
+- **Fato Vendas** (`fact_sales`) cercado por cliente, data, produto, pagamento e canal — nas anotações originais: `DIM_Cliente`, `DIM_Data`, `DIM_Produto`, `DIM_Pagamento`, `DIM_Canal`.
+- **Fato Inventário** (`fact_inventory`) separado, para analisar movimentos de produtos ao longo do tempo com **snapshots diários** (análise histórica de estoque).
 
-### Construindo e consolidando dimensões
+No código final (`lambda_transform_gold/transforms.py`), as tabelas construídas são:
 
-- Dados de cliente e vendas por cliente a partir da tabela de clientes como base da `DIM_Cliente`.
-- Dado de produto a partir da tabela de produto para a `DIM_Produto`.
-- Canal de venda a partir da tabela de pedidos (coluna de canal de venda) com `DISTINCT` para a `DIM_Canal`.
-- Data do evento a partir da tabela de pedidos e geração da coluna `dt_pagto` (tomando a parte de data de `dt_pagto`) para a `DIM_Data`.
-- Métrica no nível de item de pedido, com o `JOIN` utilizando o campo `cd_status` igual a '`pago`'.
+| Tabela Gold | Fontes Silver | Partição | Política de carga |
+|---|---|---|---|
+| `dim_date` | geração no builder | — | Substituição (full replace) |
+| `dim_customers` | `clientes` | — | Substituição |
+| `dim_products` | `produtos` | — | Substituição |
+| `dim_channels` | `pedidos` | — | Substituição |
+| `fact_sales` | `pedidos`, `itens_pedido`, `produtos` | `order_year_month` | Substituição |
+| `fact_inventory` | `produtos` | `snapshot_year_month` | **Append** (mantém partições anteriores) |
 
-### Definindo chaves naturais e surrogate keys
+Detalhes que importam:
 
-- Chaves Naturais: Chaves primárias do sistema de origem, usadas para deduplicação.
-- Surrogate Keys: Chaves artificiais criadas para o ambiente analítico (`customer_key`, `product_key`, `date_key`), otimizando JOINs e refletindo a visão de negócio.
+- Cada invocação da Lambda Gold processa **uma única tabela** (o nome vai no payload) — repita a invocação para cada tabela necessária, após verificar as fontes.
+- **Não há SCD tipo 2** neste projeto: dimensão é substituída, sem histórico de versões.
+- A substituição pode **apagar objetos anteriores** do prefixo de destino; o append do inventário **não comprova idempotência** de reexecuções (rodar duas vezes pode duplicar o snapshot).
 
-### Calculando Métricas Derivadas e Tratando Qualidade dos Dados
+### Código — invocar a Gold, uma tabela por vez
 
-Métricas derivadas são calculadas a partir dos dados granulares.
+```bash
+aws lambda invoke --function-name lambda_transform_gold \
+  --cli-binary-format raw-in-base64-out \
+  --payload '{"table":"dim_customers"}' gold-result.json
+```
 
-- Receita Líquida: `valor_total_item` - `desconto_item`.
-- Frete Rateado: `valor_frete` * (`valor_item` / `valor_total_pedido`).
+A Gold retorna tabela, linhas gravadas, objetos e partições — confira esse retorno a cada invocação.
 
-### Modelando o Esquema Estrela e o Fato de Inventário
+### Resultado esperado
 
-A modelagem resulta em um esquema estrela:
+Esquema estrela gravado em Parquet na Gold e catalogado no database `gold`, com `fact_sales` particionado por `order_year_month` e `fact_inventory` acumulando snapshots por `snapshot_year_month`.
 
-- Fato Vendas (Sales)
-- DIM_Cliente
-- DIM_Data
-- DIM_Produto
-- DIM_Pagamento
-- DIM_Canal
+### Erros comuns
 
-Um Fato Inventário separado é criado para analisar movimentos de produtos ao longo do tempo, utilizando o conceito de snapshots diários para análise histórica.
+- **Modelar a partir das tabelas, não das perguntas:** fato sem pergunta vira tabela que ninguém consulta. Comece sempre pelas perguntas de negócio.
+- **Confundir chave natural com surrogate key:** a natural deduplica e rastreia a origem; a surrogate é a chave do JOIN analítico.
+- **Invocar a Gold uma vez e esperar tudo pronto:** é uma tabela por invocação. Dimensões antes do fato, para o JOIN encontrar as chaves.
+- **Reexecutar o inventário sem pensar:** append sem idempotência duplica snapshot. Confira as partições antes de rodar de novo.
+- **Esperar histórico de dimensão (SCD2):** não existe aqui. Se o negócio precisar de "categoria do produto na época da venda", isso é evolução do modelo, não comportamento atual.
 
-## Respondendo às Perguntas de Negócio
+### Checklist
 
-Objetivo da Análise Entender como o modelo de dados construído responde às perguntas de negócio, analisando os dados com base nas questões mapeadas.
+- [ ] Sei as perguntas de negócio e o que cada uma exige do modelo.
+- [ ] Sei os atributos derivados da dimensão de tempo.
+- [ ] Sei a granularidade do `fact_sales` e o filtro de status pago.
+- [ ] Sei diferenciar chave natural de surrogate key.
+- [ ] Sei calcular receita líquida e frete rateado.
+- [ ] Sei as seis tabelas Gold, suas fontes, partições e políticas de carga.
+- [ ] Consultei o `gold_model.md` para o detalhe de colunas e os CTAS.
 
-### Introdução às Views para Perguntas de Negócio
+---
 
-> Criação de views (visões) para facilitar a consulta de dados agrupados, sem a necessidade de criar novas tabelas de fatos. As views são baseadas nos dados de `fat.sales` com agrupamentos específicos.
+## Tema 11 · Respondendo às perguntas de negócio: views e Jupyter Notebook
 
-- **Criação da View de Desempenho por Produto Materialização** de uma visão de desempenho de produto na camada Gold. Esta view une `fat.sales` com as dimensões de produto e data, agregando indicadores por produto e canal.
+### Objetivo
 
-Exemplo de sintaxe:
+Responder às perguntas do Tema 10 com views no Athena sobre o esquema estrela e com análise exploratória em Jupyter Notebook (PyAthena + gráficos).
+
+### Antes de começar
+
+- Gold catalogada no database `gold` (Tema 10).
+- Athena configurado (Tema 07); para o notebook, Python com `pandas`, `plotly` e `pyathena`.
+
+### Conceito central: views para perguntas de negócio
+
+Views facilitam consultar dados agrupados **sem criar novas tabelas de fatos**: são consultas nomeadas sobre `fact_sales` + dimensões, com agrupamentos específicos por pergunta. Boa prática de nomenclatura: prefixar views com **`vw_`** (ex.: `vw_fact_product_performance`) para facilitar a identificação.
+
+### Código — view de desempenho por produto
+
+Une `fact_sales` com as dimensões de produto e data, agregando indicadores por produto (e canal, na descrição original):
 
 ```sql
-CREATE OR REPLACE VIEW gold.fact_product_performance AS
+CREATE OR REPLACE VIEW gold.vw_fact_product_performance AS
 SELECT
     d.year,
     d.month,
@@ -917,27 +1217,23 @@ SELECT
     SUM(s.vl_desc_item)          AS vl_desconto_total,
     SUM(s.vl_receita_liquida)    AS vl_receita_liquida,
     SUM(s.vl_frete_rateado)      AS vl_frete_rateado,
-    NULLIF(COUNT(DISTINCT s.nr_ov), 0) AS ticket_medio_item,
     SUM(s.vl_receita_liquida)
-    - SUM(p.vl_custo * s.qt_item) AS margem_bruta
+        / NULLIF(COUNT(DISTINCT s.nr_ov), 0) AS ticket_medio_pedido,
+    SUM(s.vl_receita_liquida)
+        - SUM(p.vl_custo * s.qt_item) AS margem_bruta
 FROM gold.fact_sales s
-JOIN gold.dim_product p ON s.product_key = p.product_key
+JOIN gold.dim_products p ON s.product_key = p.product_key
 JOIN gold.dim_date d ON s.date_key = d.date_key
 GROUP BY d.year, d.month,
-    p.product_key, p.product_key, p.ds_prod,
+    p.product_key, p.ds_prod,
     p.cd_categ, p.ds_categ;
 ```
 
-#### Convenção de Nomenclatura para Views
+> ⚠️ **Verificar na Alura:** nas anotações originais esta view se chamava `gold.fact_product_performance` (sem o prefixo `vw_`), usava `gold.dim_product` no singular e a coluna `ticket_medio_item` era apenas `NULLIF(COUNT(DISTINCT s.nr_ov), 0)` — ou seja, contagem de pedidos, não ticket médio. Acima, o nome segue a convenção `vw_`, a dimensão segue o nome do código (`dim_products`) e o ticket é receita ÷ pedidos, como na view de canal. Confirmar a versão oficial da aula.
 
-> Boa prática de prefixar views com vw (ex: vw_fact_product_performance) para facilitar a identificação.
----
+### Código — view de desempenho por canal
 
-#### Criação da View de Desempenho por Canal
-
-- **Criação de views para facilitar a análise de desempenho por canal**, unindo `dim.channel`, `dim.date` e `fat.sales`, e agrupando por data e canal.
-
-Exemplo de sintaxe:
+Une fato, dimensão de canal e dimensão de data, agrupando por data e canal:
 
 ```sql
 CREATE OR REPLACE VIEW gold.vw_fact_channel_performance AS
@@ -956,14 +1252,17 @@ SELECT
     SUM(s.vl_receita_liquida) / NULLIF(COUNT(DISTINCT s.nr_ov), 0) AS ticket_medio_pedido,
     SUM(s.vl_desc_item) / NULLIF(SUM(s.vl_tot_item), 0)  AS pct_desconto
 FROM gold.fact_sales s
-JOIN gold.dim_canal c ON s.cd_canal = c.cd_canal
+JOIN gold.dim_channels c ON s.cd_canal = c.cd_canal
 JOIN gold.dim_date d ON s.date_key = d.date_key
 GROUP BY d.year, d.month,
     c.cd_canal, c.ds_canal;
-Exploração das Views com Queries no Athena Utilização do AWS Athena para consultar as views e responder às perguntas de negócio.
 ```
 
-- Exemplo de consulta de desempenho por canal:
+> ⚠️ **Verificar na Alura:** nas anotações, a dimensão de canal aparecia como `gold.dim_canal`; no código da Gold ela é `dim_channels`. Confirmar o nome catalogado no seu ambiente antes de criar a view — `SHOW TABLES IN gold;` resolve em segundos.
+
+### Código — explorando as views no Athena
+
+Desempenho por canal (resultado do curso: visão clara de canais como **Website** e **WhatsApp** com aumento de pedidos entre 2023 e 2024):
 
 ```sql
 SELECT
@@ -975,12 +1274,9 @@ SELECT
 FROM gold.vw_fact_channel_performance
 GROUP BY year, cd_canal, ds_canal
 ORDER BY ano, receita DESC;
-Resultado: Visão clara de canais como Website e WhatsApp com aumento de pedidos entre 2023 e 2024.
 ```
 
-- Consulta de Ranking de Clientes por Receita Identificação dos clientes com maior receita através de consultas SQL.
-
-Exemplo de consulta:
+Ranking de clientes por receita (resultado do curso: top 10 liderado por um cliente de MG com 12 pedidos e cerca de R$ 285 mil em receita):
 
 ```sql
 SELECT
@@ -990,23 +1286,17 @@ SELECT
     COUNT(DISTINCT f.nr_ov)         AS pedidos,
     ROUND(SUM(f.vl_receita_liquida), 2) AS receita
 FROM gold.fact_sales f
-JOIN gold.dim_customer c ON f.customer_key = c.customer_key
+JOIN gold.dim_customers c ON f.customer_key = c.customer_key
 GROUP BY c.nm_clie, c.tp_pessoa, c.cd_uf
 ORDER BY receita DESC
 LIMIT 10;
 ```
 
-**Resultado**: Ranking dos 10 principais clientes por receita, como Daniel Machado (MG) com 12 pedidos e R$ 285 mil em receita.
+### Passo a passo — análise no Jupyter Notebook
 
----
+Para análises mais aprofundadas, documentação e visualização, o curso usa Jupyter Notebook conectado ao Athena via **PyAthena**:
 
-## Análise no Jupyter Notebook Utilização de Jupyter Notebook para análises mais aprofundadas, documentação e visualização de dados.
-
-### Configuração e Conexão
-
-Instalação e uso de bibliotecas como PyAthena para conexão com o AWS Athena.
-
-```py
+```python
 import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
@@ -1015,14 +1305,14 @@ import re
 from pyathena import connect
 
 conn = connect(
-    s3_staging_dir="s3://alumart-datalake-prod/athena-results/",
+    s3_staging_dir="s3://<seu-bucket>/athena-results/",
     region_name="us-east-2",
 )
 ```
 
-- **KPIs Globais da Empresa**: Cálculo e visualização de indicadores-chave de desempenho (KPIs) globais.
+**KPIs globais da empresa** — big numbers de abertura da análise:
 
-```shell
+```python
 sql_kpi = """
 SELECT
     COUNT(DISTINCT f.nr_ov)             AS total_pedidos,
@@ -1039,10 +1329,13 @@ JOIN gold.dim_date d ON f.date_key = d.date_key
 """
 ```
 
-- **Resultado**: Cards com big numbers como Receita Total (R$ 4 milhões), Total de Pedidos (368), Clientes Únicos (50), etc.
-- Evolução da Receita e Variação por Canal: Análise da evolução da receita ao longo do tempo e comparação do desempenho dos canais de venda.
+Resultado anotado: cards com **receita total de R$ 4 milhões, 368 pedidos, 50 clientes únicos**, entre outros.
 
-```shell
+> **Cuidado com o "ticket médio" acima:** `AVG(vl_receita_liquida)` é a média por **linha do fato** (item de pedido), enquanto `receita_por_pedido` divide pelo número de pedidos. São métricas diferentes com nomes parecidos — confira qual a pergunta pede antes de apresentar o número.
+
+**Evolução da receita e variação por canal:**
+
+```python
 sql_fat = """
 SELECT
     d.year AS ano,
@@ -1055,138 +1348,290 @@ ORDER BY ano, mes
 """
 ```
 
-- **Resultado**: Gráficos mostrando picos e quedas na receita, e que todos os canais de venda aumentaram entre 2023 e 2024, com Mobile apresentando a maior variação positiva.
-- **Performance por Produto e Clientes**: Identificação dos produtos e clientes que mais geram receita.
-- **Resultado**: Top 15 produtos por receita e quantidade vendida (ex: Galaxy S24 Ultra liderando em receita, Brastemp em quantidade). Tabela com top 1
+Resultado anotado: gráficos com picos e quedas de receita; **todos os canais aumentaram entre 2023 e 2024**, com **Mobile** apresentando a maior variação positiva.
+
+**Performance por produto e clientes:** top 15 produtos por receita e quantidade vendida (no curso: **Galaxy S24 Ultra** liderando em receita e **Brastemp** em quantidade), além da tabela de top clientes.
+
+### Resultado esperado
+
+Views criadas e consultáveis no Athena respondendo canal, produto e cliente; notebook conectado via PyAthena exibindo KPIs globais, evolução mensal da receita e rankings de produtos/clientes.
+
+### Erros comuns
+
+- **Nome de tabela/view divergente do catálogo:** `dim_canal` × `dim_channels`, view sem `vw_`. Confira com `SHOW TABLES IN gold;` antes de depurar o SQL.
+- **Divisão por zero no ticket médio:** sempre `NULLIF(COUNT(...), 0)` no denominador, como nas views acima.
+- **Ticket médio por item × por pedido:** média da linha do fato não é ticket do pedido. Nomeie a métrica pelo denominador.
+- **`s3_staging_dir` apontando para bucket de outro ambiente:** o PyAthena grava resultados ali; use o `athena-results/` do seu bucket.
+- **View não é tabela:** view não materializa nada; cada consulta revarre o fato. Para consumo pesado e repetido, avalie materializar.
+
+### Checklist
+
+- [ ] Criei as views de produto e canal com prefixo `vw_`.
+- [ ] Consultei desempenho por canal e ranking de clientes no Athena.
+- [ ] Conectei o notebook via PyAthena no meu bucket/região.
+- [ ] Rodei os KPIs globais e a evolução mensal da receita.
+- [ ] Sei diferenciar ticket médio por item de receita por pedido.
 
 ---
 
-## Orquestração de Pipeline: Por que e Como
+## Tema 12 · Orquestração com Step Functions e agendamento no EventBridge
 
-### 1. Necessidade da Orquestração
+### Objetivo
 
-- Problema sem orquestração: Execução manual de cada etapa do pipeline no console da AWS (ex: Lambda, Glue Crawler, Athena).
-- Consequências: Processo complexo, trabalhoso, propenso a erros, inviável para atualizações automáticas e frequentes.
-- Benefícios da orquestração:
-  - Automação das etapas.
-  - Estabelecimento de dependências lógicas entre tarefas.
-  - Criação de um fluxo lógico de execução.
-  - Monitoramento de falhas e erros.
-  - Observabilidade centralizada e visual.
+Parar de executar cada etapa na mão: orquestrar as Lambdas com AWS Step Functions (dependências e fluxo visual) e agendar a execução com o Amazon EventBridge Scheduler.
 
-### 2. Soluções de Orquestração na AWS
+### Antes de começar
 
-- Opções: AWS Step Functions, Apache Airflow (em EC2), entre outros.
+- As três Lambdas implantadas e testadas isoladamente (Temas 06, 09 e 10).
+- Clareza da ordem do pipeline: Extract (Bronze) → Silver → Gold (uma invocação por tabela), lembrando que a Silver lê arquivos de D−1.
 
-### 3. AWS Step Functions
+### Conceito central: por que orquestrar
 
-- O que é: Serviço da AWS para integrar praticamente todos os serviços do ecossistema.
-- Funcionamento: Máquina de estados que define um fluxo lógico de execução.
-- Capacidades:
-  - Controle de execuções síncronas e assíncronas.
-  - Criação de fluxos de decisão.
-  - Espera pela conclusão de um estado para iniciar o próximo.
-  - Interface visual para acompanhamento passo a passo.
-  - Monitoramento de tempos e geração de logs.
-- Custo: Nível gratuito generoso (cerca de um milhão de transições de estado gratuitas, verificar AWS Free Tier).
-- Construção do fluxo:
-  - Pode ser definido por um arquivo JSON.
-  - Pode ser construído via interface visual (abordagem do curso para facilitar o primeiro contato).
-  - O código JSON é gerado mesmo ao usar a interface visual, permitindo versionamento e CI/CD.
+- **Problema sem orquestração:** execução manual de cada etapa no console (Lambda, Glue Crawler, Athena). Processo complexo, trabalhoso, propenso a erros e inviável para atualizações automáticas e frequentes.
+- **Benefícios:** automação das etapas, dependências lógicas entre tarefas, fluxo lógico de execução, monitoramento de falhas e erros, observabilidade centralizada e visual.
+- **Objetivos:** garantir **automação, execução estável e observabilidade** — pilares do ambiente de dados.
+- **Opções na AWS:** AWS Step Functions, Apache Airflow (em EC2), entre outros. O curso usa Step Functions.
 
-### 4. Objetivos da Orquestração
+### Conceito central: AWS Step Functions
 
-Garantir automação, execução estável e observabilidade, pilares fundamentais para o ambiente de dados.
+- Serviço para integrar praticamente todos os serviços do ecossistema AWS.
+- Funciona como uma **máquina de estados** que define o fluxo lógico de execução.
+- Capacidades: controle de execuções **síncronas e assíncronas**, fluxos de **decisão**, espera pela conclusão de um estado para iniciar o próximo, **interface visual** de acompanhamento passo a passo, monitoramento de tempos e geração de logs.
+- **Custo:** nível gratuito generoso (cerca de **um milhão de transições de estado gratuitas** — verificar o Free Tier vigente).
+- **Construção do fluxo:** pode ser definido por arquivo **JSON** ou pela **interface visual** (abordagem do curso, para facilitar o primeiro contato). Mesmo usando a interface visual, o JSON é gerado — o que permite **versionamento e CI/CD** do fluxo.
 
----
+> ⚠️ **Verificar na Alura:** as anotações não detalham os estados da máquina construída em aula (nomes, ordem exata, tratamento de erro/retry, paralelismo das tabelas Gold). O `template.yaml` do projeto também **não** declara a máquina de estados — ou seja, não há orquestração automática completa versionada no repositório. Confirmar o desenho oficial antes de reproduzir.
 
-## Amazon EventBridge
+### Passo a passo — agendar com o EventBridge Scheduler
 
-1. **Acessar o EventBridge Scheduler**: No console da AWS, você busca por "`EventBridge`" e, dentro dele, seleciona a opção "`Scheduler`".
-2. **Criar um Agendamento (Schedule)**: Clique em "**Create schedule**" para iniciar a configuração.
-3. **Definir o Nome e a Recorrência**: Dê um nome ao seu agendamento (por exemplo, "meia-noite") e escolha se ele será de execução única ou recorrente. Para agendamentos recorrentes, você pode definir a frequência usando uma expressão CRON ou um intervalo de tempo (como "rate(24 hours)" para executar a cada 24 horas).
-4. **Configurar o Destino (Target):** Aqui você especifica qual serviço da AWS será acionado pelo agendamento. Na aula, foi selecionado o Step Functions e, em seguida, a máquina de estados ingestion.
-5. **Revisar e Criar**: Após configurar os detalhes, você revisa as informações e cria o agendamento. O EventBridge criará uma função IAM para permitir que ele invoque o serviço de destino.
+1. **Acessar o EventBridge Scheduler:** no console, busque por **"EventBridge"** e selecione **"Scheduler"**.
+2. **Criar um agendamento:** clique em **"Create schedule"**.
+3. **Nome e recorrência:** dê um nome (exemplo da aula: `"meia-noite"`) e escolha execução única ou recorrente. Para recorrente, defina a frequência com expressão **CRON** ou intervalo de tempo (ex.: `rate(24 hours)` para executar a cada 24 horas).
+4. **Destino (Target):** especifique o serviço acionado — na aula, **Step Functions**, selecionando a máquina de estados de ingestão.
+5. **Revisar e criar:** confira os detalhes e crie o agendamento. O EventBridge cria uma **função IAM** para poder invocar o serviço de destino.
 
----
+### Código
 
-## CloudWatch
+Expressões de agendamento citadas:
 
-### O que é o CloudWatch?
-Serviço da AWS para gestão centralizada de logs, métricas e alarmes. Integra eventos de log de serviços AWS e fontes personalizadas.
+```text
+rate(24 hours)     # a cada 24 horas
+cron(0 0 * * ? *)  # exemplo ilustrativo: todo dia à meia-noite (UTC)
+```
 
-### Funcionalidades Principais
+> ⚠️ **Verificar na Alura:** confirmar a expressão e o fuso usados na aula — agendamento "meia-noite" em UTC não é meia-noite no Brasil, e isso interage com a leitura D−1 da Silver.
 
-- **Dashboards**: Painéis personalizáveis para visualizar métricas e gráficos.
-- **Alarmes**: Observam métricas, aplicam regras e disparam alertas/ações (ex: notificação por e-mail via SNS).
-- **AI Operations**: Recurso de IA para investigar problemas e antecipar análises.
-- **GNI Observability**: Identifica uso e observabilidade de IA generativa.
-- **Log Management**: Central para consultar e analisar logs.
+### Resultado esperado
 
-### Acessando o CloudWatch
+Máquina de estados executando o pipeline na ordem certa, com acompanhamento visual, e agendamento recorrente disparando a máquina sem intervenção manual.
 
-#### Buscar por cloudwatch na barra de busca da AWS
+### Erros comuns
 
-- **Explorando Logs**
-  - **Grupos de Logs**: Organizados por serviço (ex: Lambda, DMS). Nem todos os serviços publicam logs automaticamente; alguns exigem habilitação.
-  - **Visualização de Logs**: Ao abrir um grupo de logs (ex: extract gold de uma função Lambda), é possível ver execuções e detalhes dos logs gerados.
-  - **Filtragem de Logs**:
-    - Por serviço: lambda
-    - Por nível de log: INFO ou ERROR
-  - **Depuração**: Grupos de logs são essenciais para depurar funções Lambda e identificar problemas.
+- **Agendar antes de testar manualmente:** orquestração amplifica erro — automatize só o que já funciona na mão, etapa por etapa.
+- **Ignorar o D−1 da Silver no desenho do fluxo:** Extract e Silver no mesmo disparo não significam dado do dia na Silver; o calendário faz parte da arquitetura.
+- **Esquecer de desligar o agendamento ao fim dos estudos:** schedule ativo continua executando (e cobrando) depois da aula. Desative/exclua junto com os demais recursos.
+- **Fluxo só na interface visual, sem versionar:** baixe o JSON gerado e versione — sem isso, o pipeline não é reproduzível.
 
-- **Explorando Métricas**
-  - **Métricas Nativas**: Serviços AWS publicam métricas automaticamente no CloudWatch.
-  - **Acessando Métricas**: No menu lateral, selecionar "All metrics".
-  - **Organização:** Métricas são categorizadas por serviço (Events, Firehose, Glue, Lambda, RDS, Step Functions/States, etc.) e por uso (Usage).
-  - **Análise de Métricas**:
-    - **Exemplo:** Analisar erros (Errors) e invocações (Invocations) de uma função Lambda (ex: extract bronze).
-    - Ajustar visualização (Sum para soma, janela de tempo: minuto, 5 minutos, dia, semana).
-    - Comparar métricas para entender a relação (ex: erros por invocação).
+### Checklist
 
-- **Construindo Dashboards**
-  - **Criação:** Nomear o dashboard (ex: "Lambda Lake").
-  - **Adicionando Widgets**: Incluir métricas como Invocations, Errors e Duration de funções Lambda.
-  - **Filtragem e Agregação**:
-    - **Filtrar por nome de função**: FunctionName = * (para todas as funções).
-    - **Aplicar agregação** (soma) ou split (separação) por Function Name para gráficos individuais por função.
-    - **Edição:** Personalizar título, subtítulo e layout.
-    - **Utilização**: Facilita a visualização e análise rápida de informações importantes do ambiente.
+- [ ] Sei explicar o problema da execução manual e os três objetivos da orquestração.
+- [ ] Sei o que é uma máquina de estados e o que o Step Functions controla.
+- [ ] Criei (ou sei criar) o agendamento no EventBridge Scheduler apontando para a máquina de estados.
+- [ ] Sei a diferença entre `rate(...)` e expressão CRON e o cuidado com fuso.
+- [ ] Lembrei de desativar o agendamento ao encerrar os estudos.
 
 ---
 
-## Explicação do projeto
+## Tema 13 · Monitoramento com CloudWatch
 
-### A Solução Proposta (Arquitetura):
+### Objetivo
 
-- Apresente a arquitetura de forma clara, talvez com um diagrama, como o instrutor sugeriu.
-- Descreva os principais componentes e suas funções:
-- **Origem dos Dados**: "Começamos extraindo dados de um banco de dados relacional, o Amazon RDS."
-- **Extração e Processamento**: "Utilizamos funções AWS Lambda para extrair esses dados e processá-los, transformando-os com a biblioteca pandas."
-- **Armazenamento (Data Lake)**: "Os dados processados foram armazenados em um Data Lake, usando o Amazon S3, em um formato eficiente como o Parquet."
-- **Consumo e Análise**: "Para que os usuários pudessem consultar e analisar esses dados, configuramos o Amazon Athena."
-- **Gestão de Metadados**: "Para organizar e catalogar nossos dados, usamos o AWS Glue Data Catalog."
-- **Monitoramento**: "Implementamos monitoramento com Amazon CloudWatch e Amazon SNS para nos alertar sobre quaisquer problemas ou erros no pipeline."
+Usar o Amazon CloudWatch para enxergar o pipeline: logs das Lambdas, métricas de invocação/erro/duração, alarmes e um dashboard de acompanhamento.
 
-### Benefícios e Justificativas (Adaptado ao Público):
+### Antes de começar
 
-#### Para um público de negócios
+- Pipeline executado pelo menos uma vez (para existirem logs e métricas).
+- Acesso ao console na região `us-east-2`.
+
+### Conceito central
+
+O CloudWatch é o serviço da AWS para **gestão centralizada de logs, métricas e alarmes**. Integra eventos de log de serviços AWS e de fontes personalizadas. Funcionalidades principais anotadas:
+
+- **Dashboards:** painéis personalizáveis para visualizar métricas e gráficos.
+- **Alarmes:** observam métricas, aplicam regras e disparam alertas/ações (ex.: notificação por e-mail via **SNS**).
+- **AI Operations:** recurso de IA para investigar problemas e antecipar análises.
+- **GNI Observability:** identifica uso e observabilidade de IA generativa.
+  > ⚠️ **Verificar na Alura:** confirmar o nome exato deste recurso na gravação — a grafia "GNI" pode ser transcrição de outro nome da interface.
+- **Log Management:** central para consultar e analisar logs.
+
+### Passo a passo — explorar logs
+
+1. Busque **"cloudwatch"** na barra de busca da AWS.
+2. **Grupos de logs:** organizados por serviço (ex.: Lambda, DMS). Nem todos os serviços publicam logs automaticamente; alguns exigem habilitação.
+3. Ao abrir um grupo de logs (ex.: o da Lambda de extração/Gold), veja as execuções e os detalhes dos logs gerados.
+4. **Filtre** por serviço (`lambda`) e por nível de log (`INFO` ou `ERROR`).
+5. Use os grupos de logs para **depurar** as funções: é aqui que aparecem os registros de contagem da extração, as métricas da Silver e os erros de permissão/conexão.
+
+### Passo a passo — explorar métricas
+
+1. No menu lateral, selecione **"All metrics"**.
+2. As métricas são categorizadas por serviço (Events, Firehose, Glue, Lambda, RDS, Step Functions/States etc.) e por uso (Usage). Serviços AWS publicam métricas **automaticamente**.
+3. Exemplo de análise: **erros (Errors)** e **invocações (Invocations)** de uma Lambda (ex.: a de extração da Bronze).
+4. Ajuste a visualização: estatística **Sum** (soma) e janela de tempo (minuto, 5 minutos, dia, semana).
+5. Compare métricas relacionadas (ex.: erros por invocação) para entender a taxa de falha, não só o número bruto.
+
+### Passo a passo — construir um dashboard
+
+1. **Criação:** nomeie o dashboard (exemplo do curso: **"Lambda Lake"**).
+2. **Widgets:** adicione métricas como **Invocations, Errors e Duration** das funções Lambda.
+3. **Filtragem e agregação:** filtrar por nome de função (`FunctionName = *` para todas) e aplicar agregação (soma) ou **split** (separação) por Function Name, gerando gráficos individuais por função.
+4. **Edição:** personalize título, subtítulo e layout.
+5. **Utilização:** facilita a visualização e a análise rápida das informações importantes do ambiente — é a tela que você abre quando alguém pergunta "o pipeline rodou?".
+
+### Código
+
+Neste tema não há código: a prática é no console. O equivalente em código seria consultar logs/métricas via boto3 (`logs` e `cloudwatch`), fora do escopo anotado.
+
+### Resultado esperado
+
+Você localiza o log de uma execução específica, filtra por `ERROR`, compara Invocations × Errors × Duration das três Lambdas e tem um dashboard "Lambda Lake" resumindo a saúde do pipeline.
+
+### Erros comuns
+
+- **Procurar log de serviço que não publica sozinho:** alguns serviços exigem habilitação de logs; ausência de log nem sempre é ausência de execução.
+- **Olhar só o total de erros:** sem dividir pelas invocações, você não sabe se piorou ou se só rodou mais.
+- **Janela de tempo errada:** métrica de ontem com janela de 5 minutos parece "zero". Ajuste período e estatística antes de concluir que nada rodou.
+- **Alarme sem ação:** alarme que não notifica ninguém (ex.: via SNS) é só um gráfico vermelho. Configure o destino do alerta.
+
+### Checklist
+
+- [ ] Localizei os grupos de logs das Lambdas e filtrei por `ERROR`.
+- [ ] Comparei Invocations, Errors e Duration em "All metrics".
+- [ ] Montei (ou sei montar) o dashboard com split por função.
+- [ ] Sei para que servem alarmes e como o SNS entra na notificação.
+
+---
+
+## Tema 14 · Explicação do projeto e desprovisionamento
+
+### Objetivo
+
+Saber apresentar o projeto — arquitetura, benefícios por público e demonstração — e encerrar o ambiente sem deixar custo para trás.
+
+### Antes de começar
+
+- Pipeline completo executado e resultados em mãos (views, notebook, dashboard).
+- Lista dos recursos criados: bucket S3, RDS, segredo, endpoints, Lambdas, layer, crawler, databases do Glue, máquina de estados, agendamento, dashboard/alarmes.
+
+### Passo a passo — apresentar a solução (arquitetura)
+
+Apresente a arquitetura de forma clara, de preferência com o diagrama (`arquiteturaAWS.png`), descrevendo os componentes e suas funções:
+
+- **Origem dos dados:** "Começamos extraindo dados de um banco de dados relacional, o Amazon RDS."
+- **Extração e processamento:** "Utilizamos funções AWS Lambda para extrair esses dados e processá-los, transformando-os com a biblioteca pandas."
+- **Armazenamento (Data Lake):** "Os dados processados foram armazenados em um Data Lake, usando o Amazon S3, em um formato eficiente como o Parquet."
+- **Consumo e análise:** "Para que os usuários pudessem consultar e analisar esses dados, configuramos o Amazon Athena."
+- **Gestão de metadados:** "Para organizar e catalogar nossos dados, usamos o AWS Glue Data Catalog."
+- **Monitoramento:** "Implementamos monitoramento com Amazon CloudWatch e Amazon SNS para nos alertar sobre quaisquer problemas ou erros no pipeline."
+
+### Passo a passo — benefícios por público
+
+**Para um público de negócios:**
 
 - "Esta solução é eficaz, tem um baixo custo operacional e funciona de forma autônoma."
 - "Ela garante a confiança e a qualidade dos dados, entregando capacidade analítica ponta a ponta, inclusive para futuras aplicações de IA generativa."
 
-#### Para um público técnico
+**Para um público técnico:**
 
 - "Escolhemos serviços como o AWS Lambda pela sua simplicidade e baixo custo, ideal para o volume de dados inicial que tínhamos."
-- "Esta é uma primeira versão do ambiente, pensada para evoluir e escalar conforme a necessidade, seguindo o princípio 'pense grande, comece pequeno' da AWS."
+- "Esta é uma primeira versão do ambiente, pensada para evoluir e escalar conforme a necessidade, seguindo o princípio **'pense grande, comece pequeno'** da AWS."
 - "O ambiente contém tudo o que é necessário para um Data Lake de qualidade: armazenamento eficiente, formato de arquivo otimizado, processamento entre camadas, observabilidade e gestão de metadados."
 
-### Demonstração e Validação
+### Passo a passo — demonstração e validação
 
-- Mencione como você pode demonstrar o funcionamento: "Podemos mostrar os dados e as análises usando ferramentas como o Jupyter Notebook, criando uma narrativa clara sobre os insights obtidos."
-- Enfatize a qualidade: "Tudo o que fizemos foi testado e validado, garantindo um trabalho de alta qualidade."
+- Mostre os dados e as análises usando o **Jupyter Notebook**, criando uma narrativa clara sobre os insights obtidos (Tema 11).
+- Enfatize a qualidade: "Tudo o que fizemos foi testado e validado, garantindo um trabalho de alta qualidade." — sustentado pelas métricas da Silver, pelo log de qualidade e pelo dashboard do CloudWatch.
 
-### Conclusão (e Desprovisionamento, se relevante)
+### Passo a passo — conclusão e desprovisionamento
 
-- "Com este projeto, conseguimos construir um pipeline de dados completo e funcional."
-- Se for relevante para a sua explicação, você pode mencionar que, após a validação, todos os recursos foram desprovisionados para evitar custos desnecessários.
+- Fechamento: "Com este projeto, conseguimos construir um pipeline de dados completo e funcional."
+- Se for relevante para a explicação, mencione que, após a validação, **todos os recursos foram desprovisionados para evitar custos desnecessários**: desativar o agendamento do EventBridge, excluir/desligar o RDS, remover as Lambdas/stack do SAM, o crawler e os databases, os endpoints e, por fim, esvaziar e excluir o bucket (incluindo versões, se o versionamento estiver ativo).
+
+### Resultado esperado
+
+Você apresenta o projeto em poucos minutos para público de negócio ou técnico, demonstra com dados reais do pipeline e deixa a conta sem recursos cobrando.
+
+### Erros comuns
+
+- **Apresentar serviço sem ligar ao problema:** cada componente precisa responder a uma dor do Tema 01; lista de serviços solta não convence ninguém.
+- **Prometer produção:** é uma primeira versão educacional — extração full sem CDC, políticas amplas, sem SCD2. Diga o que evoluiria, em vez de esconder.
+- **Desprovisionar pela metade:** agendamento ativo, RDS ligado ou bucket versionado continuam cobrando. Confira a fatura/console de custos dias depois.
+
+### Checklist
+
+- [ ] Sei apresentar a arquitetura componente a componente, com o diagrama.
+- [ ] Sei os benefícios para público de negócio e para público técnico.
+- [ ] Tenho a demonstração pronta (notebook/views/dashboard).
+- [ ] Desprovissionei os recursos ou sei exatamente o que falta desligar.
+
+---
+
+## Glossário rápido
+
+| Termo | Significado neste projeto |
+|---|---|
+| **Athena** | Serviço de consulta SQL sobre dados no S3, usando o catálogo do Glue; cobra por dado varrido |
+| **Bronze / Silver / Gold** | Camadas do modelo medalhão: bruto fiel à origem / tratado com qualidade / modelo dimensional para consumo |
+| **CDC** | Change Data Capture — captura incremental de mudanças; **não** existe na extração deste projeto |
+| **Crawler (Glue)** | Robô que examina o S3, infere estrutura e cria tabelas no Data Catalog |
+| **D−1** | Leitura dos arquivos do dia anterior; é assim que a Silver seleciona os CSVs da Bronze |
+| **Data Catalog (Glue)** | Catálogo de databases, tabelas, schemas e partições (equivalente a um Hive metastore) |
+| **Data Lake** | Estrutura de object store (S3) organizada em camadas de maturidade dos dados |
+| **Esquema estrela** | Fato central cercado por dimensões, otimizado para consulta analítica |
+| **EventBridge Scheduler** | Agendador que dispara alvos (ex.: Step Functions) por `rate(...)` ou CRON |
+| **Fato / Dimensão** | Fato = evento medido com métricas; dimensão = contexto (quem, o quê, quando, onde) |
+| **Frete rateado** | Frete do pedido distribuído entre os itens proporcionalmente ao valor de cada item |
+| **Handler** | Função de entrada da Lambda, que recebe `event` e `context` |
+| **IAM** | Controle de identidade e acesso da AWS; neste projeto, é quem governa o catálogo (sem Lake Formation) |
+| **Lambda Layer** | Pacote compartilhado de dependências (aqui: pandas + pyarrow) anexado às funções |
+| **OLAP × OLTP** | OLAP = análise (Gold, fatos/dimensões); OLTP = operação transacional (ERP/RDS) |
+| **Parquet** | Formato colunar eficiente para análise; saída da Silver e da Gold (compressão Snappy) |
+| **Particionamento** | Organização física por chave (ex.: `order_year_month`) para varrer menos dado e pagar menos no Athena |
+| **Receita líquida** | `valor_total_item − desconto_item`, métrica central do fato de vendas |
+| **SAM (AWS SAM)** | Framework para definir, empacotar e implantar aplicações serverless (`template.yaml`, `sam build/deploy`) |
+| **Secrets Manager** | Cofre de credenciais da AWS; a Lambda lê usuário/senha do banco dele, nunca do código |
+| **Snapshot (inventário)** | Fotografia diária do estoque; o `fact_inventory` acumula snapshots em append |
+| **SNS** | Serviço de notificação (ex.: e-mail) usado nos alertas do pipeline |
+| **Step Functions** | Orquestrador em máquina de estados que encadeia as etapas do pipeline |
+| **Surrogate key** | Chave artificial do ambiente analítico (`customer_key` etc.), usada nos JOINs da Gold |
+| **TABLE_CONFIG** | Configuração declarativa por tabela que dirige a Lambda Silver (config-first) |
+| **VPC Endpoint** | Conexão privada da VPC com serviços AWS: Gateway para S3, Interface para Secrets Manager |
+| **View (`vw_`)** | Consulta nomeada sobre fato + dimensões, sem materializar tabela nova |
+
+## Modelo para os próximos temas
+
+```md
+## Tema XX · Nome do tema
+
+### Objetivo
+O que você vai conseguir fazer ao final.
+
+### Antes de começar
+Pré-requisitos e o que precisa estar pronto.
+
+### Passo a passo
+1. Ação na ordem de execução.
+2. ...
+
+### Código
+Comandos prontos para copiar e adaptar (placeholders no lugar de valores reais).
+
+### Resultado esperado
+Como confirmar que deu certo.
+
+### Erros comuns
+O que verificar quando algo não funcionar.
+
+### Checklist
+- [ ] Item verificável executando, não só assistindo.
+```
