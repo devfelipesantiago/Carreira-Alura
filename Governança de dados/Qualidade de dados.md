@@ -1,178 +1,362 @@
-# Qualidade de dados
+# Governança de dados: qualidade de dados (Alura)
 
-## Relevância da Qualidade de Dados
+> **Objetivo destas anotações:** ser um guia prático de consulta. Quem ler deve conseguir entender os conceitos e executar os passos mesmo sem ter assistido às aulas.
 
-### Cenário de Problema
+## Como usar este documento
 
-- Diretor de vendas de distribuidora de filmes.
-- Consolidação de vendas de 3 canais: Aplicativo, Telefone, Site.
-- Necessidade de bater os números de vendas com o financeiro.
-- Problema: Números não batem = Problema de Qualidade de Dados.
+Para cada tema, siga sempre esta ordem:
 
-### O que é Qualidade de Dados?
+1. **Objetivo** — o que você vai conseguir fazer ao final.
+2. **Antes de começar** — o que precisa estar pronto.
+3. **Passo a passo** — ações na ordem em que devem ser executadas.
+4. **Código** — comandos prontos para copiar e adaptar.
+5. **Resultado esperado** — como confirmar que deu certo.
+6. **Erros comuns** — o que verificar quando algo não funcionar.
+7. **Checklist** — marque somente depois de executar, não apenas de assistir.
 
-- Sub-área da Governança de Dados (**DAMA**).
-- Definição: Dados que representam fielmente a realidade e estão disponíveis quando necessários.
+> **Regra de ouro:** conceito sem prática vira só leitura. Ao terminar cada tema, execute pelo menos um exemplo com suas próprias mãos e anote o resultado.
 
-### Causas de Problemas de Qualidade
+## Progresso do curso
 
-- Não representam a realidade: Vendas duplicadas que não ocorreram.
-- Não estão disponíveis: Dados não consolidados ou não inseridos pelas equipes.
+As anotações originais não traziam a numeração oficial das primeiras aulas; o notebook da prática começa em "4.2. Configurando o ambiente". Por isso o guia é organizado por tema, sem inventar numeração.
 
-### Impacto da Má Qualidade de Dados
+| Tema | Conteúdo | Status |
+|---|---|---|
+| 01 | Relevância da qualidade e quem é responsável | Anotado |
+| 02 | Framework FMI | Anotado |
+| 03 | Framework DAMA: as seis dimensões | Anotado |
+| 04 | PyDeequ: ambiente e preparação dos dados | Anotado |
+| 05 | PyDeequ Analyzers | Anotado |
+| 06 | PyDeequ Profiles | Anotado |
+| 07 | PyDeequ Checks | Anotado |
+| 08 | DAMA na prática: acurácia, validade, completude e unicidade | Anotado |
+| 09 | Consistência, temporalidade e sugestão de regras | Anotado |
 
-- Decisões erradas: Excluir um canal de vendas performático por dados incorretos.
-- Ineficiência e retrabalho: Refazer relatórios após correção dos dados.
+> ⚠️ Verificar na Alura: nome oficial do curso e numeração/títulos exatos das aulas dos temas 01 a 03.
 
-### Objetivo da Qualidade de Dados
+## O contexto do curso
 
-- Tornar as operações eficientes.
+Dois cenários atravessam o curso:
 
-## Responsabilidade pela Qualidade dos Dados
+- **Cenário de negócio (conceitos):** a diretora de vendas de uma distribuidora de filmes precisa consolidar as vendas de três canais — aplicativo, telefone e site — e bater os números com o financeiro. Os números não batem: esse é o problema de qualidade de dados que motiva os temas 01 a 03.
+- **Cenário prático (PyDeequ):** dados diários de bilheteria de filmes por distribuidora (arquivo `bilheteria-diaria-obras-por-distribuidoras-2023-12.csv`), com colunas como `DATA_EXIBICAO`, `TITULO_ORIGINAL`, `NOME_SALA`, `PUBLICO`, `MUNICIPIO_SALA_COMPLEXO` e `UF_SALA_COMPLEXO`. É sobre esse DataFrame que rodam Analyzers, Profiles, Checks e sugestões de regras.
 
-### Cenário
+> ⚠️ Verificar na Alura: a fonte oficial dos dados de bilheteria usados na prática (não estava registrada nas anotações nem no notebook).
 
-- A qualidade dos dados é crucial para o negócio, como visto no problema da empresa de distribuição de filmes com relatórios de faturamento inconsistentes.
+---
 
-### Quem é o responsável?
+## Tema 01 · Relevância da qualidade e quem é responsável
 
-Não há uma única área responsável. A responsabilidade pela qualidade dos dados é compartilhada por uma tríade:
+### Objetivo
 
-1. **Governança de Dados**:
+Entender o que é qualidade de dados, o que causa a má qualidade, qual o impacto no negócio e quem responde por ela.
+
+### Antes de começar
+
+- Nada técnico. Só o cenário da distribuidora de filmes em mente.
+
+### Passo a passo
+
+**Passo 1 — Definir qualidade de dados**
+
+- Qualidade de dados é uma subárea da Governança de Dados (**DAMA**).
+- Definição: dados que **representam fielmente a realidade** e estão **disponíveis quando necessários**.
+- Objetivo final: tornar as operações eficientes.
+
+**Passo 2 — Reconhecer as duas causas de problema**
+
+| Causa | Exemplo do cenário |
+|---|---|
+| Não representam a realidade | Vendas duplicadas que não ocorreram |
+| Não estão disponíveis | Dados não consolidados ou não inseridos pelas equipes |
+
+**Passo 3 — Medir o impacto da má qualidade**
+
+- **Decisões erradas:** excluir um canal de vendas performático por causa de dados incorretos.
+- **Ineficiência e retrabalho:** refazer relatórios depois da correção dos dados.
+
+**Passo 4 — Identificar os responsáveis: a tríade**
+
+Não há uma única área responsável. A responsabilidade é compartilhada por três partes:
+
+1. **Governança de Dados**
    - Conhece a disciplina de qualidade de dados.
    - Ajuda a definir processos, ferramentas e o número de regras necessárias para cada base.
-   - Exemplo: Uma equipe de governança pode não ter o conhecimento específico de negócio para identificar que o DDD de uma compra por telefone deve corresponder ao estado do comprador.
-
-2. **Entidade Proprietária (Owner) dos Dados**:
+   - Limite: pode não ter o conhecimento de negócio para identificar, por exemplo, que o DDD de uma compra por telefone deve corresponder ao estado do comprador.
+2. **Entidade proprietária (owner) dos dados**
    - Possui o maior conhecimento de negócio sobre os dados.
-   - Fundamental para propor regras de qualidade específicas.
-   - Exemplo: A área de vendas sabe que, em compras por telefone, o DDD deve ser do mesmo estado do comprador.
+   - É fundamental para propor regras de qualidade específicas.
+   - Exemplo: a área de vendas sabe que, em compras por telefone, o DDD deve ser do mesmo estado do comprador.
+3. **Pessoa usuária dos dados**
+   - É a maior interessada na qualidade, pois dados de qualidade economizam tempo na análise.
+   - Trabalha com os dados no dia a dia e conhece suas características; contribui com regras importantes para o consumo.
+   - Exemplo: para a diretora de vendas, as bases dos canais precisam de uma coluna de canal e um ID de venda — daí a regra "a coluna de canais nunca deve vir vazia".
 
-3. **Pessoa Usuária dos Dados**:
-   - É a maior interessada na qualidade dos dados, pois dados de qualidade economizam tempo na análise.
-   - Trabalha com os dados no dia a dia e conhece suas características.
-   - Contribui com regras importantes para o consumo dos dados.
-   - Exemplo: Como diretora de vendas, é importante que as bases dos canais de venda tenham uma coluna para o canal e um ID de venda. Isso leva a uma regra de qualidade: a coluna de canais nunca deve vir vazia.
+A colaboração entre as três partes garante uma abordagem completa e eficaz.
 
-A colaboração entre essas três partes garante uma abordagem completa e eficaz para a qualidade dos dados.
+### Resultado esperado
 
-## Framework FMI para Qualidade de Dados
+Você consegue explicar, com o exemplo da distribuidora, por que "os números não batem" é um problema de qualidade — e por que nenhuma área resolve isso sozinha.
 
-* **O que é**? Uma solução para garantir a qualidade de dados, estabelecendo princípios importantes a serem seguidos.
-* **Contexto**: Ajuda a assegurar que os dados reflitam a realidade, mesmo para quem não é especialista na área.
-* **Princípios** (ou Etapas) da Qualidade de Dados pelo FMI:
+### Erros comuns
 
-1. **Pré-requisitos de Qualidade**:
-   - **Ambiente Legal e Institucional**: Permissão para trabalhar com os dados (ex: LGPD) e escopo das atribuições.
-   - **Recursos**: Necessidade de investimento em ferramentas e profissionais capacitados (ambiente de desenvolvimento, catálogo de dados, governança de dados).
-   - **Relevância**: Focar os esforços de qualidade nos dados mais relevantes para a organização, considerando o custo das ações.
-2. **Garantias de Integridade**:
-   - **Profissionalismo**: Atuação profissional na gestão dos dados.
-   - **Transparência**: Clareza nas etapas e processos de coleta e transformação dos dados.
-   - **Ética de Uso**: Preocupação com o uso ético dos dados da organização.
-3. **Solidez Metodológica**:
-   - **Conceitos e Definições**: Essencial para estabelecer clareza nos termos usados, como nomes de colunas e informações em gráficos, assegurando que todos os usuários compreendam as definições.
-   - **Escopo do Projeto**: A definição clara do escopo é crucial para a entrega de valor ao final do processo.
-   - **Classificação e Setorização**: Identificar quais partes da organização ou pessoas se beneficiarão mais dos dados disponíveis.
-   - **Vieses**: Tratamento de influências não intencionais ou preconceitos aplicados durante a coleta de dados, para garantir uma representação fiel e ética da realidade.
-4. **Precisão e Confiabilidade**:
-   - **Manutenibilidade**: O processo de dados deve ser fácil de manter. Assim como na engenharia de software, onde programas são escritos para serem lidos e alterados por outros, os processos de coleta e tratamento de dados precisam ser claros e bem definidos. Isso permite que, se necessário, alterações sejam feitas facilmente, seja por meio de documentação ou do código utilizado.
-5. **Acessibilidade**:
-   - **Interpretação e Disponibilidade**: Garantir que os dados sejam acessíveis e compreensíveis para o público-alvo. Um exemplo prático é evitar o uso de termos em inglês em conjuntos de dados se a organização opera majoritariamente em português, facilitando a compreensão para um número maior de pessoas.
+- **Achar que qualidade é só problema da TI/governança:** sem o owner e o usuário, as regras não capturam o conhecimento de negócio (caso do DDD).
+- **Confundir dado errado com dado atrasado:** são causas diferentes (representação da realidade × disponibilidade) e pedem regras diferentes.
 
-## Framework DAMA (Data Management Association): Dimensões de Qualidade de Dados
+### Checklist
 
-* **O que é**: Um framework que oferece seis dimensões para avaliar a qualidade dos dados, permitindo criar regras simples para verificar se os dados possuem qualidade. Um dado de qualidade atende a todas as dimensões.
-* **Contexto**: Diferente do framework do FMI, que é mais principiológico, o DAMA ajuda a aplicar esses princípios em organizações específicas.
-* **Cenário de Exemplo**: Uma diretora de vendas de uma empresa de distribuição de filmes.
+- [ ] Sei definir qualidade de dados em uma frase.
+- [ ] Sei dar um exemplo de cada causa de problema.
+- [ ] Sei nomear a tríade de responsáveis e o papel de cada um.
 
-### Dimensões de Qualidade de Dados
+---
 
-As seis dimensões são:
+## Tema 02 · Framework FMI para qualidade de dados
 
-1. **Acurácia**: Mede o quão próximos os dados estão da realidade material.
-2. **Completude**: Mede o quão completos estão os dados.
-3. **Consistência**: Mede o quão consistentes estão os dados.
-4. **Unicidade**: Mede o quão únicos estão os dados.
-5. **Validade**: Mede o quão válidos estão os dados.
-6. **Temporalidade**: Mede o quão temporeais estão os dados.
+### Objetivo
 
-#### 1. Dimensão da Acurácia
+Conhecer os princípios do framework FMI, que servem de base para garantir qualidade mesmo para quem não é especialista na área.
 
-- **Definição**: Mede o quão próximos os dados estão da realidade material.
-- **Exemplo**:
-    - **Problema**: Na base de dados, o filme Titanic tem 132 minutos.
-    - **Realidade**: O filme Titanic tem 145 minutos.
-    - **Conclusão**: Há um problema de acurácia, pois os dados da base não refletem a realidade fielmente.
+### Antes de começar
 
-#### 2. Dimensão da Completude
+- Tema 01 concluído (definição e tríade de responsáveis).
 
-- **O que é**: Refere-se à presença de todos os dados necessários. Dados faltantes indicam um problema de completude.
-- **Exemplo**: Em um banco de dados de filmes, se a informação sobre a pessoa diretora está faltando para alguns registros, há um problema de completude.
-    - **Medição**: Pode ser expressa em termos percentuais. Se 9 de 100 filmes não têm o diretor registrado, a completude é de 91%.
-    - **Regra**: Pode-se definir uma regra como "trabalhar apenas com dados com 100% de completude" para uma coluna específica, como a de pessoa diretora.
+### Passo a passo
 
-#### 3. Dimensão da Consistência
+O FMI é uma solução para garantir a qualidade de dados estabelecendo **princípios** a serem seguidos. São cinco grupos:
 
-- **O que é**: Mede se um dado é coerente e esperado em relação ao restante do banco de dados, especialmente ao longo do tempo.
-- **Exemplo**: Se a empresa só trabalha com longas-metragens (80 minutos a 3 horas) e uma nova base de dados de filmes iranianos mostra uma média de duração de 4 horas, isso levanta uma questão de consistência. A média de 240 minutos é muito diferente da média de 200 minutos dos filmes já existentes.
-    - **Problema**: Indica que pode haver um erro nos dados ou que eles não são coerentes com o padrão estabelecido.
+**1. Pré-requisitos de qualidade**
 
-#### 4. Dimensão da Unicidade
+- **Ambiente legal e institucional:** permissão para trabalhar com os dados (ex.: LGPD) e escopo das atribuições.
+- **Recursos:** investimento em ferramentas e profissionais capacitados (ambiente de desenvolvimento, catálogo de dados, governança de dados).
+- **Relevância:** focar os esforços nos dados mais relevantes para a organização, considerando o custo das ações.
 
-- **O que é**: Garante que registros que deveriam ser únicos são, de fato, únicos, sem repetições.
-- **Exemplo**: Se cada filme no catálogo deve ter um ID único, mas um agrupamento revela dois filmes com o mesmo ID, isso é um problema de unicidade.
+**2. Garantias de integridade**
 
-#### 5. Dimensão da Validade
+- **Profissionalismo:** atuação profissional na gestão dos dados.
+- **Transparência:** clareza nas etapas e processos de coleta e transformação.
+- **Ética de uso:** preocupação com o uso ético dos dados da organização.
 
-- **O que é**: Preocupa-se se o dado é válido ou não, ou seja, se está dentro de um conjunto de valores aceitáveis ou da realidade.
-- **Exemplo 1**: Um filme não pode ter zero atores, então um dado zero para atores seria inválido.
-- **Exemplo 2**: Um filme não pode ter 8 bilhões de atores, pois isso está fora da validade do mundo real.
-- **Similaridade**: Possui pontos parecidos com a consistência, mas foca mais na aceitabilidade do valor em si.
+**3. Solidez metodológica**
 
-#### 6. Dimensão da Temporalidade
+- **Conceitos e definições:** clareza nos termos usados (nomes de colunas, informações em gráficos), para todos compreenderem as definições.
+- **Escopo do projeto:** definição clara do escopo é crucial para a entrega de valor ao final.
+- **Classificação e setorização:** identificar quais partes da organização ou pessoas se beneficiarão mais dos dados.
+- **Vieses:** tratar influências não intencionais ou preconceitos aplicados durante a coleta, garantindo representação fiel e ética da realidade.
 
-- **O que é**: Refere-se à disponibilidade dos dados no tempo certo, ou seja, se estão atualizados e disponíveis quando deveriam estar.
-- **Exemplo**: Se um relatório de vendas mostra dados de duas semanas atrás, enquanto a diretora precisa de dados diários para tomar decisões rápidas, há um problema de temporalidade.
-- **Regra**: Pode-se estabelecer regras como "os dados devem ser atualizados no final de cada dia útil" para garantir que estejam sempre disponíveis e atualizados para o negócio.
+**4. Precisão e confiabilidade**
 
-## Pydeequ
+- **Manutenibilidade:** o processo de dados deve ser fácil de manter. Como na engenharia de software — onde programas são escritos para serem lidos e alterados por outros —, os processos de coleta e tratamento precisam ser claros e bem definidos, para que alterações sejam feitas facilmente, via documentação ou código.
 
-### Conhecendo a Biblioteca Pydeequ
+**5. Acessibilidade**
 
-- **Premissa**: Criar testes unitários para dados.
-- **Função**: Aplicar testes nos dados para garantir qualidade, desde o dataset inteiro até colunas específicas.
+- **Interpretação e disponibilidade:** dados acessíveis e compreensíveis para o público-alvo. Exemplo prático: evitar termos em inglês nos conjuntos de dados se a organização opera majoritariamente em português.
 
-### Arquitetura do Pydeequ
+> ⚠️ Verificar na Alura: o significado da sigla FMI e a referência oficial do framework (não estava nas anotações).
 
-- **Base**: Biblioteca baseada em Spark (com implementação PySpark para Python).
-- **Origem**: Incluída na biblioteca Deequ (originalmente em Scala), mantida e usada pela AWS (ex: Glue Data Quality).
-- **Classes Principais**:
-    - **Profilers**
-    - **Analysers**
-    - **Checks**
-- **Objetivo**: Criar restrições para aferir a qualidade de dados e gerar métricas.
-- **Benefício**: Verificar métricas de qualidade ao longo do tempo para entender melhorias ou pioras.
+### Resultado esperado
 
-### Três objetos principais: Profiles, Analyzers e Checks.
+Você consegue percorrer os cinco grupos como um checklist de princípios antes de desenhar qualquer regra de qualidade.
 
-#### Analyzers
-Interagem com os dados fazendo perguntas específicas (tamanho do dataset, completude de colunas, comparações).
+### Erros comuns
 
-   * **Tipos de Análises (Analyzers)**
-   1. **Do dataset todo**: Métricas para o conjunto de dados completo.
-   2. **De colunas específicas**: Métricas para uma única coluna.
-   3. **De comparação**: Métricas que comparam duas colunas.
+- **Pular os pré-requisitos:** criar regras sem permissão legal (LGPD), sem recursos ou para dados irrelevantes desperdiça esforço.
+- **Tratar acessibilidade como detalhe:** dado correto que ninguém entende não gera decisão.
 
-- **Padrão de Uso do PyDeequ**
+### Checklist
 
-   - Definir objeto de resultado: `resultado_analise = (...)`
-   - Especificar dados: `.onData(df)`
-   - Adicionar análises: `.addAnalyzer(...)`
-   - Rodar a análise: `.run()`
+- [ ] Sei listar os cinco grupos de princípios do FMI.
+- [ ] Sei explicar relevância e manutenibilidade com exemplos próprios.
 
-- Criando o Primeiro Analyzer (Exemplo de Código)
-```js
+---
+
+## Tema 03 · Framework DAMA: as seis dimensões de qualidade
+
+### Objetivo
+
+Avaliar qualquer base de dados pelas seis dimensões do DAMA e transformar cada dimensão em uma regra verificável.
+
+### Antes de começar
+
+- Temas 01 e 02 concluídos. O FMI é mais principiológico; o DAMA ajuda a aplicar os princípios em organizações específicas, com regras simples de verificação. Um dado de qualidade atende a **todas** as dimensões.
+
+### Passo a passo
+
+As seis dimensões, com o exemplo de cada uma:
+
+**1. Acurácia** — o quão próximos os dados estão da realidade material.
+
+- Exemplo: na base, o filme Titanic tem 132 minutos; na realidade, tem 145 minutos. Problema de acurácia: a base não reflete a realidade fielmente.
+
+**2. Completude** — a presença de todos os dados necessários; dados faltantes indicam problema.
+
+- Exemplo: se a informação da pessoa diretora falta para alguns filmes, há problema de completude.
+- Medição percentual: se 9 de 100 filmes não têm diretor registrado, a completude é de 91%.
+- Regra possível: "trabalhar apenas com dados com 100% de completude" na coluna de pessoa diretora.
+
+**3. Consistência** — se o dado é coerente e esperado em relação ao restante do banco, especialmente ao longo do tempo.
+
+- Exemplo: a empresa só trabalha com longas-metragens (80 minutos a 3 horas) e uma nova base de filmes iranianos mostra média de duração de 4 horas (240 minutos, contra média de 200 minutos dos filmes existentes). Isso levanta questão de consistência: pode haver erro ou incoerência com o padrão estabelecido.
+
+**4. Unicidade** — registros que deveriam ser únicos são, de fato, únicos, sem repetições.
+
+- Exemplo: cada filme do catálogo deve ter um ID único; um agrupamento revela dois filmes com o mesmo ID. Problema de unicidade.
+
+**5. Validade** — se o dado está dentro de um conjunto de valores aceitáveis da realidade.
+
+- Exemplo 1: um filme não pode ter zero atores — zero é inválido.
+- Exemplo 2: um filme não pode ter 8 bilhões de atores — fora da validade do mundo real.
+- Parece com consistência, mas foca na aceitabilidade do valor em si.
+
+**6. Temporalidade** — disponibilidade dos dados no tempo certo: atualizados e disponíveis quando deveriam estar.
+
+- Exemplo: relatório de vendas com dados de duas semanas atrás, quando a diretora precisa de dados diários para decisões rápidas.
+- Regra possível: "os dados devem ser atualizados no final de cada dia útil".
+
+### Resultado esperado
+
+Dado um problema qualquer (duplicidade, atraso, valor absurdo, campo vazio), você sabe dizer a qual dimensão ele pertence — é essa classificação que vira regra no PyDeequ (temas 08 e 09).
+
+### Erros comuns
+
+- **Confundir validade com consistência:** validade julga o valor isolado (zero atores); consistência julga o valor contra o conjunto/tempo (média de 4 horas).
+- **Confundir acurácia com validade:** 132 minutos é um valor válido, mas não é o valor real (145) — acurácia pede fonte externa de verdade.
+
+### Checklist
+
+- [ ] Sei listar as seis dimensões sem consultar.
+- [ ] Sei dar um exemplo e uma regra para cada dimensão.
+
+---
+
+## Tema 04 · PyDeequ: ambiente e preparação dos dados
+
+### Objetivo
+
+Subir o ambiente Spark com PyDeequ, carregar os dados de bilheteria e corrigir os problemas do DataFrame antes de medir qualidade.
+
+### Antes de começar
+
+- Python com Jupyter/notebook.
+- O arquivo de bilheteria na pasta `dados_bilheteria_filmes/` (relativa ao notebook).
+
+### Conceito central: o que é o PyDeequ
+
+- **Premissa:** criar testes unitários para dados.
+- **Função:** aplicar testes para garantir qualidade, do dataset inteiro até colunas específicas.
+- **Base:** biblioteca baseada em Spark (implementação PySpark para Python), a partir da biblioteca Deequ (originalmente em Scala), mantida e usada pela AWS (ex.: Glue Data Quality).
+- **Três objetos principais:** **Profilers**, **Analyzers** e **Checks**.
+- **Objetivo:** criar restrições para aferir a qualidade e gerar métricas — e acompanhar essas métricas ao longo do tempo para entender melhorias ou pioras.
+
+### Passo a passo
+
+**Passo 1 — Instalar as bibliotecas**
+
+```python
+%pip install pyspark==3.5.3
+%pip install pydeequ
+```
+
+> ⚠️ Verificar na Alura: as versões recomendadas. No notebook, o texto dizia PySpark 3.3.4 e PyDeequ 1.1.0, mas o código instalou PySpark 3.5.3 e o PyDeequ já instalado era o 1.6.0.
+
+**Passo 2 — Definir a variável de ambiente e importar**
+
+```python
+import os
+os.environ['SPARK_VERSION'] = '3.5.3'
+
+import pydeequ
+from pydeequ.analyzers import *
+from pydeequ.verification import *
+from pyspark.sql import SparkSession, Row
+from pyspark.sql.functions import regexp_replace, expr
+```
+
+**Passo 3 — Criar a sessão Spark com as configurações do PyDeequ**
+
+```python
+spark = (
+    SparkSession.builder
+    .config("spark.jars.packages", pydeequ.deequ_maven_coord)
+    .config("spark.jars.excludes", pydeequ.f2j_maven_coord)
+    .getOrCreate()
+)
+```
+
+**Passo 4 — Carregar os dados de bilheteria**
+
+O CSV usa `;` como delimitador e codificação UTF-16:
+
+```python
+df = spark.read \
+    .option("header", "true") \
+    .option("delimiter", ";") \
+    .option('encoding', 'UTF-16') \
+    .csv('./dados_bilheteria_filmes/bilheteria-diaria-obras-por-distribuidoras-2023-12.csv')
+
+df.show(5)
+df.dtypes
+```
+
+Resultado observado: 15 colunas, **todas como string** — inclusive `PUBLICO` — e a última coluna com um caractere estranho no nome: `CNPJ_DISTRIBUIDORA�`.
+
+**Passo 5 — Corrigir os problemas do DataFrame**
+
+```python
+# Renomear a coluna CNPJ removendo o caractere extra do nome
+df = df.withColumnRenamed(df.columns[-1], df.columns[-1][:-1])
+
+# Retirar o caractere extra dos valores do CNPJ
+df = df.withColumn('CNPJ_DISTRIBUIDORA', expr("substring(CNPJ_DISTRIBUIDORA, 1, length(CNPJ_DISTRIBUIDORA)-1)"))
+
+# Alterar o tipo da coluna PUBLICO para inteiro
+df = df.withColumn('PUBLICO', df['PUBLICO'].cast('integer'))
+
+df.printSchema()
+```
+
+### Resultado esperado
+
+Schema com `PUBLICO: integer` e `CNPJ_DISTRIBUIDORA` sem o caractere estranho no nome nem nos valores. O dataset tem **141.350 linhas** (confirmado no Tema 05).
+
+### Erros comuns
+
+- **Esquecer o `SPARK_VERSION` ou as configs de jars:** o PyDeequ precisa do jar do Deequ na sessão; sem isso, Analyzers e Checks falham ao rodar.
+- **Ler o CSV sem `encoding UTF-16`:** nomes de coluna e valores vêm com caracteres quebrados (foi a origem do `�` no CNPJ).
+- **Medir qualidade com tudo string:** média e comparações numéricas exigem o cast de `PUBLICO` antes.
+
+### Checklist
+
+- [ ] Ambiente instalado e sessão Spark criada com as configs do PyDeequ.
+- [ ] Dados carregados, CNPJ corrigido e `PUBLICO` como inteiro.
+
+---
+
+## Tema 05 · PyDeequ Analyzers: fazendo perguntas aos dados
+
+### Objetivo
+
+Medir métricas de qualidade com Analyzers e interpretar o DataFrame de resultados.
+
+### Antes de começar
+
+- Tema 04 concluído: sessão `spark` ativa e `df` corrigido.
+
+### Conceito central
+
+Analyzers interagem com os dados fazendo perguntas específicas. Três tipos:
+
+1. **Do dataset todo** — métricas do conjunto completo. O mais simples é o `Size()`, que retorna a quantidade de linhas.
+2. **De colunas específicas** — métricas de uma única coluna. Exemplo: `Completeness()`, a razão de linhas não nulas.
+3. **De comparação** — comparam duas ou mais colunas. Exemplo: `Correlation()`, a correlação de Pearson entre duas colunas.
+
+Padrão de uso: definir o objeto de resultado, especificar os dados com `.onData(df)`, adicionar análises com `.addAnalyzer(...)` e rodar com `.run()`.
+
+### Passo a passo
+
+**Passo 1 — Criar o primeiro Analyzer**
+
+```python
 resultado_analise = (
     AnalysisRunner(spark)
     .onData(df)
@@ -185,299 +369,397 @@ resultado_analise = (
     .run()
 )
 ```
-- `Size()`: Tamanho do dataset.
-- `Completeness('NOME_SALA')` / `Completeness('PUBLICO')`: Completude de colunas específicas.
-- `Mean('PUBLICO')`: Média de uma coluna numérica.
-- `CountDistinct('MUNICIPIO_SALA_COMPLEXO')`: Contagem de valores distintos.
-- `Compliance('PUBLICO', 'PUBLICO > 10')`: Verifica se uma regra (SQL-like) é atendida.
 
-**Acessando os Resultados**
+- `Size()` — tamanho do dataset.
+- `Completeness('NOME_SALA')` / `Completeness('PUBLICO')` — completude de colunas específicas.
+- `Mean('PUBLICO')` — média de uma coluna numérica.
+- `CountDistinct('MUNICIPIO_SALA_COMPLEXO')` — contagem de valores distintos.
+- `Compliance('PUBLICO', 'PUBLICO > 10')` — fração de registros que atendem à regra (sintaxe tipo SQL).
 
-`resultado_analise` retorna um `JavaObject id=o122` (não legível diretamente).
+**Passo 2 — Converter o resultado para DataFrame**
 
-**Converter para dataframe para visualização**:
-```js
+`resultado_analise` retorna um `JavaObject` (não legível diretamente). Converta:
+
+```python
 resultado_df = AnalyzerContext.successMetricsAsDataFrame(spark, resultado_analise)
 resultado_df.show()
 ```
-#### Interpretação dos Resultados (Exemplo de Saída)
+
+**Passo 3 — Interpretar as colunas do resultado**
 
 | entity | instance | name | value |
-|---------|----------|--------------|---------------------|
-| Column | PUBLICO | Completeness | 1.0 |
+|---|---|---|---|
+| Column | NOME_SALA | Completeness | 1.0 |
 | Column | PUBLICO | Mean | 44.088970640254686 |
 | Dataset | * | Size | 141350.0 |
+| Column | PUBLICO | Completeness | 1.0 |
+| Column | MUNICIPIO_SALA_COMPLEXO | CountDistinct | 443.0 |
 | Column | PUBLICO | Compliance | 0.6735267067562788 |
-| Column | NOME_SALA| Completeness | 1.0 |
 
-- **entity**: O que está sendo avaliado (Coluna, Dataset).
-- **instance**: Coluna específica (se aplicável).
-- **name**: Nome da análise (Completeness, Mean, Size, Compliance).
-- **value**: O resultado da métrica.
+- **entity** — o que está sendo avaliado (Column, Dataset).
+- **instance** — a coluna específica, se aplicável.
+- **name** — nome da análise (Completeness, Mean, Size, Compliance...).
+- **value** — o resultado da métrica.
 
-#### Conclusão
-Não foram identificados problemas de qualidade nos dados analisados inicialmente.
+Leitura: completude de 1.0 (100%) em `NOME_SALA` e `PUBLICO`, público médio de ~44,09, 141.350 linhas, 443 municípios distintos e 67,35% dos registros com público maior que 10. Conclusão da aula: não foram identificados problemas de qualidade nos dados analisados inicialmente.
 
---------
+**Passo 4 — Comparar contagem exata × aproximada (exercício do notebook)**
 
-#### Profiles
+```python
+tarefa = (
+    AnalysisRunner(spark)
+    .onData(df)
+    .addAnalyzer(ApproxCountDistinct('MUNICIPIO_SALA_COMPLEXO'))
+    .addAnalyzer(CountDistinct('MUNICIPIO_SALA_COMPLEXO'))
+    .run()
+)
 
-**O que são Profiles?** Profiles são perfis estatísticos dos dados, um conjunto de informações que ajuda a entender rapidamente o comportamento de um conjunto de dados, especialmente útil ao trabalhar com dados desconhecidos.
+tarefa_df = AnalyzerContext.successMetricsAsDataFrame(spark, tarefa)
+tarefa_df.show()
+```
 
-Criando um Profile Para criar um profile, é necessário importar as funções da biblioteca Pydeequ e, em seguida, usar o ColumnProfilerRunner para gerar perfis por coluna.
+Resultado: `ApproxCountDistinct` = 414,0 contra `CountDistinct` = 443,0 — a contagem aproximada é mais barata, mas erra; use-a só quando a precisão exata não importar.
 
-```py
+### Resultado esperado
+
+Um DataFrame de métricas legível, com entity/instance/name/value, e a leitura de cada número em linguagem de negócio.
+
+### Erros comuns
+
+- **Tentar ler o objeto Java direto:** sempre passe por `AnalyzerContext.successMetricsAsDataFrame`.
+- **Confundir métrica com regra:** Analyzer mede (67,35% acima de 10); quem aprova/reprova é o Check (Tema 07).
+
+### Checklist
+
+- [ ] Rodei Analyzers de dataset, de coluna e sei citar um de comparação.
+- [ ] Converti e interpretei o resultado linha a linha.
+
+---
+
+## Tema 06 · PyDeequ Profiles: o perfil estatístico das colunas
+
+### Objetivo
+
+Gerar perfis estatísticos para entender rapidamente o comportamento de dados desconhecidos, antes de criar regras.
+
+### Antes de começar
+
+- Tema 04 concluído (`spark` e `df` prontos).
+
+### Passo a passo
+
+**Passo 1 — Importar e criar o profile de colunas específicas**
+
+```python
 # importação
 from pydeequ.profiles import *
 
-# Criação do profile para colunas expecíficas
+# Criação do profile para colunas específicas
 profile = ColumnProfilerRunner(spark) \
     .onData(df.select('TITULO_ORIGINAL', 'PUBLICO')) \
     .run()
 ```
-Este código cria um objeto `ColumnProfilerRunner` que roda o perfil para as colunas `TITULO_ORIGINAL` e `PUBLICO` do DataFrame df, utilizando a sessão spark.
 
-**Acessando o Perfil das Colunas**: Os resultados dos perfis são armazenados em um dicionário. Para visualizá-los, pode-se iterar sobre os itens do dicionário.
+**Passo 2 — Acessar os perfis**
 
-```py
+Os resultados ficam em um dicionário; itere sobre os itens para visualizar:
+
+```python
 for col, profile in profile.profiles.items():
     print(profile)
 ```
 
-**Exemplo de Resultados:**
+**Passo 3 — Interpretar o resultado**
 
-- **TITULO_ORIGINAL (StandardProfiles):**
+- **TITULO_ORIGINAL (perfil de string):**
+  - `completeness`: 1.0 (100%)
+  - `approximateNumDistinctValues`: 150
+  - `dataType`: "String" — todos os 141.350 registros são string
+  - `minLength`: 4, `maxLength`: 57
+- **PUBLICO (perfil numérico):**
+  - `completeness`: 1.0 (100%)
+  - `approximateNumDistinctValues`: 582
+  - `dataType`: "Integral"
+  - `mean`: 44,08 (média de público)
+  - `maximum`: 906,0 · `minimum`: 1,0
+  - `sum`: 6.231.976,0
+  - `stdDev`: 61,57 (desvio padrão)
 
-   - `completeness`: 1.0 (100%)
-   - `approximateNumDistinctValues`: 150
-   - `dataType`: "String"
-   - `typeCounts`: Indica que todos os registros são do tipo "String".
+### Resultado esperado
 
-- **PUBLICO (NumericProfiles):**
+Você conhece completude, tipos, valores distintos, média, máximo, mínimo e desvio padrão das colunas — a base para decidir quais testes e regras fazem sentido e se o conjunto é utilizável.
 
-   - `completeness`: 1.0 (100%)
-   - `approximateNumDistinctValues`: 582
-   - `dataType`: "Integral"
-   - `mean`: 44.08 (média de público)
-   - `maximum`: 906.0 (público máximo)
-   - `minimum`: 1.0 (público mínimo)
-   - `sum`: 6231976.0
-   - `stdDev`: 61.57 (desvio padrão)
+### Erros comuns
 
-**Importância dos Profiles**: Os profiles permitem compreender o comportamento estatístico dos dados, como a completude, tipos de dados, valores distintos, média, máximo, mínimo e desvio padrão. Essa compreensão é fundamental para criar testes e regras de qualidade de dados eficazes, auxiliando na decisão sobre a usabilidade do conjunto de dados.
+- **Criar regra sem profile:** sem conhecer mínimo/máximo/distintos, qualquer limiar vira chute.
+- **Reutilizar a variável `profile` no loop:** funciona no notebook, mas sobrescreve o objeto original; se precisar dele depois, use outro nome no `for`.
 
-------------
+### Checklist
 
-#### Checks ou testes de qualidades
+- [ ] Gerei profile de uma coluna de texto e uma numérica.
+- [ ] Sei explicar cada campo do perfil retornado.
 
-- **Objetivo:** Avaliar a qualidade dos dados impondo condições específicas.
-- **Conceito:** Checks são condições que, se satisfeitas, indicam que os dados possuem qualidade para um propósito específico.
+---
 
-**Importação de Funções**
+## Tema 07 · PyDeequ Checks: testes de qualidade
 
-Para usar os checks, é necessário importar as funções da Pydeequ:
-```py
+### Objetivo
+
+Impor condições de qualidade com Checks, executar com `VerificationSuite` e ler o resultado condição a condição.
+
+### Antes de começar
+
+- Tema 04 concluído. Idealmente, profiles do Tema 06 já conhecidos.
+
+### Conceito central
+
+Checks são condições que, se satisfeitas, indicam que os dados têm qualidade para um propósito específico. Cada check tem um **nível**: `CheckLevel.Warning` (aviso) ou `CheckLevel.Error` (erro).
+
+### Passo a passo
+
+**Passo 1 — Importar e criar um check padrão**
+
+```python
 from pydeequ.checks import *
 from pydeequ.verification import *
 
-# Criação de um Check Padrão
+# Criação de um Check padrão
 # Um check padrão é um construtor genérico onde as condições serão adicionadas.
-teste = Check(spark, CheckLevel.Warning, 'Meu primeiro teste')
+teste = Check(spark, CheckLevel.Warning, 'Teste de qualidade')
 ```
 
-**Parâmetros:**
+Parâmetros: `spark` (sessão), `CheckLevel` (nível do teste) e o nome do teste.
 
-- `spark`: Variável de ambiente Spark.
-- `CheckLevel`: Nível do teste (ex: `Warning` para aviso, `Error` para erro).
-- `Nome do teste` (ex: 'Meu primeiro teste').
+**Passo 2 — Criar e executar um teste com condições**
 
-**Criação e Execução de um Teste com Checks**
-Utiliza-se VerificationSuite para agrupar e executar os checks sobre os dados.
-```py
+`VerificationSuite` agrupa e executa os checks sobre os dados:
+
+```python
 teste1 = (
-   VerificationSuite(spark)
-   .onData(df)
-   .addCheck(
-      teste.isUnique('PUBLICO', hint='Falha quando há valores iguais')
-      .isNonNegative('PUBLICO', hint='Falha quando há valores negativos')
-   ).run()
+    VerificationSuite(spark)
+    .onData(df)
+    .addCheck(
+        teste.isUnique('PUBLICO', hint='Falha quando há valores iguais no campo público')
+        .isNonNegative('PUBLICO', hint='Falha quando há valores negativos no campo público')
+    )
+    .run()
 )
 ```
 
-**Métodos importantes:**
+- `.onData(df)` — DataFrame sobre o qual o teste roda.
+- `.addCheck(...)` — adiciona as condições ao check genérico.
+- `isUnique('coluna', hint='mensagem')` — valores da coluna devem ser únicos.
+- `isNonNegative('coluna', hint='mensagem')` — valores não podem ser negativos.
+- `.run()` — executa.
 
-- `.onData(df)`: Define o DataFrame (df) sobre o qual o teste será executado.
-- `.addCheck(teste.<condição>)`: Adiciona as condições de teste ao check genérico.
-- `isUnique('coluna', hint='mensagem')`: Verifica se os valores na coluna são únicos.
-- `isNonNegative('coluna', hint='mensagem')`: Verifica se os valores na coluna não são negativos.
-- `.run()`: Executa o teste.
+**Passo 3 — Analisar os resultados**
 
-**Análise dos Resultados de um Teste**
-
-Os resultados são armazenados e podem ser visualizados como um DataFrame.
-
-```py
-resultado_teste1 = VerificationResult.checkResultsAsDataFrame(spark, teste1)
-resultado_teste1.show()
+```python
+resultado_teste_1 = VerificationResult.checkResultsAsDataFrame(spark, teste1)
+resultado_teste_1.show()
 ```
 
-**Colunas do resultado:**
+| check | check_level | check_status | constraint | constraint_status | constraint_message |
+|---|---|---|---|---|---|
+| Teste de qualidade | Warning | Warning | UniquenessConstraint | Failure | Value: 6.29642730... |
+| Teste de qualidade | Warning | Warning | ComplianceConstraint | Success | |
 
-- **check**: Nome do teste genérico.
-- **check_level**: Nível do teste (Warning/Error).
-- **check_status**: Status geral do check (Success/Failure/Warning).
-- **constraint**: A condição específica aplicada.
-- **constraint_status**: Status da condição (Success/Failure).
-- **constraint_message**: Mensagem detalhada em caso de falha, incluindo o hint.
+- **check** — nome do teste genérico.
+- **check_level** — nível (Warning/Error).
+- **check_status** — status geral (Success/Failure/Warning).
+- **constraint** — a condição específica aplicada.
+- **constraint_status** — status da condição (Success/Failure).
+- **constraint_message** — detalhe da falha, incluindo o `hint`.
 
-| check             | check_level | check_status | constraint          | constraint_status | constraint_message  |
-|-------------------|-------------|--------------|---------------------|-------------------|---------------------|
-| Meu primeiro teste| Warning     | Warning      | UniquenessConstraint| Failure           | Value: 6.29642730...|
-| Meu primeiro teste| Warning     | Warning      | ComplianceConstraint| Success           |                     |
+Para o primeiro resultado detalhado: `resultado_teste_1.first()` retorna uma `Row` com `constraint_message='Value: 6.29642730810046E-4 does not meet the constraint requirement! Falha quando há valores iguais no campo público'`.
 
-**Para ver o primeiro resultado detalhado:**
+Leitura: `PUBLICO` não é único (esperado — público se repete entre sessões; era demonstração), mas não há valores negativos. Como o nível era Warning, o status geral ficou Warning, não erro.
 
-`resultado_teste1.first()`
+### Resultado esperado
 
-**Exemplo de retorno**: 
-- `Row(check='Meu primeiro teste'`,
-`check_level='Warning'`,
-`check_status='Warning'`,
-`constraint='UniquenessConstraint(Uniqueness(List(PUBLICO),None))'`, `constraint_status='Failure'`,
-`constraint_message='Value`: 6.29642730810046E-4 does not meet the constraint requirement! Falha quando há valores iguais'
+Um DataFrame de resultados por condição, e a capacidade de dizer qual condição falhou, com qual valor e por quê.
 
--------------
+### Erros comuns
 
-> Aplicação do Framework DAMA: Teste de Acurácia
+- **Usar Warning onde deveria ser Error (ou o contrário):** Warning avisa e segue; Error reprova. A escolha depende do impacto no negócio.
+- **Esquecer o `hint`:** sem ele, a mensagem de falha é só o número cru, sem explicação para quem lê o relatório.
 
-Os checks podem ser usados para implementar as dimensões de qualidade de dados do framework DAMA.
+### Checklist
 
->**Acurácia**: O quanto o dado reflete a realidade.
+- [ ] Criei um check, executei via VerificationSuite e li o resultado.
+- [ ] Sei a diferença entre check_status e constraint_status.
 
-**Exemplo de função para verificar acurácia (tamanho do dataset)**:
-```py
+---
+
+## Tema 08 · DAMA na prática: checks por dimensão
+
+### Objetivo
+
+Traduzir as dimensões do DAMA (Tema 03) em funções de verificação reutilizáveis com PyDeequ.
+
+### Antes de começar
+
+- Temas 03, 04 e 07 concluídos.
+
+### Passo a passo
+
+**Passo 0 — Função auxiliar para criar checks**
+
+Agiliza a criação de objetos `Check` para os testes seguintes:
+
+```python
+def cria_check(spark):
+    return Check(spark, CheckLevel.Error, 'Teste generico')
+```
+
+**Passo 1 — Acurácia: o tamanho do dataset está dentro do esperado?**
+
+Acurácia é difícil de traduzir em regras, pois normalmente exige uma fonte externa que confirme as informações. A saída da aula: regras de conformidade que garantam que os dados não reflitam uma realidade absurda — aqui, a quantidade de linhas dentro de uma faixa em torno do tamanho esperado (150.000).
+
+```python
 def verifica_acuracia(spark, df):
-   tamanho = 150000
-   teste_generico = Check(spark, CheckLevel.Error, 'Acuracia')
-   teste = (VerificationSuite(spark)
-      .onData(df)
-         .addCheck(
+    tamanho = 150000
+    teste_generico = Check(spark, CheckLevel.Error, 'Acuracia')
+    teste = (
+        VerificationSuite(spark)
+        .onData(df)
+        .addCheck(
             teste_generico.hasSize(lambda size: size >= 0.5 * tamanho and size <= 2.5 * tamanho)
         )
-      .run()
-   )
-   return teste.checkResults[0]
+        .run()
+    )
+    return teste.checkResults
 
 resultado_acuracia = verifica_acuracia(spark, df)
 ```
 
-**Condição hasSize**: Verifica se a quantidade de registros (linhas) do dataset está dentro de um intervalo definido.
+`hasSize` verifica se a quantidade de registros está no intervalo definido (de 75.000 a 375.000). Resultado: `check_status: 'Success'`, constraint `SizeConstraint(Size(None))` — as 141.350 linhas estão na faixa.
 
-**Exemplo de retorno de sucesso:**
-```py
-{'check_status': 'Success',
- 'check_level': 'Error',
- 'constraint_status': 'Success',
- 'check': 'Verificando Acurária',
- 'constraint_message': '',
- 'constraint': 'SizeConstraint(Size(None))'}
+Para reaplicar a regra em outros meses, o notebook criou uma função que corrige qualquer DataFrame do mesmo formato:
+
+```python
+def corrige_df(df):
+    df = df.withColumnRenamed(df.columns[-1], df.columns[-1][:-1])
+    df = df.withColumn('CNPJ_DISTRIBUIDORA', expr('substring(CNPJ_DISTRIBUIDORA, 1, length(CNPJ_DISTRIBUIDORA) -1)'))
+    df = df.withColumn('PUBLICO', df['PUBLICO'].cast('integer'))
+    return df
 ```
 
-#### Validade
-> **Conceito**: Avalia se os rótulos de uma coluna estão de acordo com o esperado.
+> ⚠️ Verificar na Alura: no notebook, `df_janeiro` e `df_fevereiro` foram lidos do **mesmo arquivo** de 2023-12 (ambos com 141.350 linhas). Confirmar os arquivos corretos de cada mês antes de reaplicar a regra.
 
-**Exemplo**: Verificar se as siglas de estados em uma coluna `UF_SALA_COMPLEXO` correspondem a uma lista predefinida.
+**Passo 2 — Validade: os rótulos estão no conjunto esperado?**
 
-**Sintaxe para lista de siglas**:
-```py
+Verificar se as siglas de estado em `UF_SALA_COMPLEXO` pertencem à lista oficial de UFs:
+
+```python
 siglas_estados = [
-   "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS","MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"
+    "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS",
+    "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC",
+    "SP", "SE", "TO"
 ]
 
 # Função de verificação (verifica_validade):
-
 def verifica_validade(spark, df, teste_generico):
-    siglas_estados = [...] # Lista de siglas aqui
     verificacao = (
         VerificationSuite(spark)
         .onData(df)
         .addCheck(
             teste_generico.isContainedIn('UF_SALA_COMPLEXO', siglas_estados)
-        ).run()
+        )
+        .run()
     )
     return verificacao.checkResults[0]
+
+resultado_validade = verifica_validade(spark, df, cria_check(spark))
 ```
 
-> **Aplicação**: `resultado_validade = verifica_validade(spark, df, cria_check(spark))`
+Resultado esperado: `check_status: 'Success'` — todas as UFs são siglas válidas.
 
-**Resultado esperado (sucesso)**: `'check_status': 'Success'`
+**Passo 3 — Completude: pelo menos 90% de registros não nulos?**
 
-#### Completude
-
-> **Conceito**: Avalia a quantidade percentual de registros não nulos em uma coluna.
-
-**Exemplo**: Garantir que todas as colunas de um DataFrame tenham pelo menos 90% de completude.
-
-> **Função de verificação (verifica_completude)**:
-```py
+```python
 def verifica_completude(spark, df, teste_generico):
     verificacao = (
         VerificationSuite(spark)
         .onData(df)
         .addCheck(
-            teste_generico.haveCompleteness(df.columns, lambda comp : comp >= 0.9)
-        ).run()
+            teste_generico.haveCompleteness(df.columns, lambda comp: comp >= 0.9)
+        )
+        .run()
     )
     return verificacao.checkResults[0]
+
+resultado_completude = verifica_completude(spark, df, cria_check(spark))
 ```
 
-> **Aplicação**: `resultado_completude = verifica_completude(spark, df, cria_check(spark))`
+Resultado: **falha** — `check_status: 'Error'`, mensagem `Value: 0.6618747789175805 does not meet the constraint requirement!`. Atenção à leitura: `haveCompleteness` sobre `df.columns` mede a completude **combinada de todas as colunas** (fração de linhas sem nenhum nulo), que ficou em 66,19% — abaixo dos 90% exigidos. Para saber qual coluna puxa o número para baixo, rode `Completeness` coluna a coluna (Tema 05).
 
-**Resultado esperado (falha, exemplo)**: 
-`'check_status': 'Error', 'constraint_message': 'Value: 0.6618747789175805 does not meet the constraint requirement!'`(indicando que uma coluna tem 66% de completude, abaixo do 90% exigido).
+**Passo 4 — Unicidade: há valores repetidos onde não deveria?**
 
-#### Unicidade
-> **Conceito**: Verifica se uma coluna (ou dataset) possui valores repetidos. Útil para IDs ou CPFs.
+Útil para IDs ou CPFs. Na aula, aplicada a `PUBLICO` e a `CNPJ_DISTRIBUIDORA` sabendo que haveria repetição (demonstração):
 
-**Exemplo**: Verificar a unicidade de uma coluna como PUBLICO (mesmo sabendo que terá valores repetidos para fins de demonstração).
-
-> **Função de verificação (verifica_unicidade):**
-```py
+```python
 def verifica_unicidade(spark, df, teste_generico, coluna):
     verificacao = (
         VerificationSuite(spark)
         .onData(df)
         .addCheck(
             teste_generico.isUnique(coluna)
-        ).run()
+        )
+        .run()
     )
     return verificacao.checkResults[0]
-```
-**Aplicação**: `verifica_unicidade(spark, df, cria_check(spark), 'PUBLICO')`
 
-**Resultado esperado (falha, exemplo)**: `'check_status': 'Error', 'constraint_message': 'Value: 6.29642730810046E-4 does not meet the constraint requirement!'` (indicando que a coluna não é totalmente única).
-
-Função Auxiliar `cria_check()`
-
-**Propósito:** Agilizar a criação de objetos Check para os testes.
-
-**Sintaxe**:
-```py
-def cria_check(spark):
-    return Check(spark, CheckLevel.Error, 'Teste Generico')
+verifica_unicidade(spark, df, cria_check(spark), 'PUBLICO')
+verifica_unicidade(spark, df, cria_check(spark), 'CNPJ_DISTRIBUIDORA')
 ```
 
-### Sugestão de regras de qualidade
+Resultados: falha nas duas — `PUBLICO` com valor 6,29642730810046E-4 e `CNPJ_DISTRIBUIDORA` com 1,4149274849663954E-5 (a fração de valores únicos é praticamente zero; nenhuma das colunas é chave).
 
-Para começar a usar as sugestões de regras, é preciso importar a parte específica da biblioteca PyDeequ:
-```py
+### Resultado esperado
+
+Quatro funções reutilizáveis — acurácia, validade, completude e unicidade — cada uma retornando o dicionário de resultado do check, prontas para rodar em novas cargas.
+
+### Erros comuns
+
+- **Ler a completude combinada como se fosse de uma coluna:** 66,19% é do conjunto; investigue por coluna antes de concluir.
+- **Testar unicidade em coluna que não é chave:** falha garantida; unicidade só faz sentido onde o negócio exige registro único.
+- **Faixa de acurácia larga demais:** 0,5×–2,5× pega só o absurdo; ajuste a faixa ao comportamento real da fonte.
+
+### Checklist
+
+- [ ] Rodei as quatro verificações e sei interpretar sucesso e falha de cada uma.
+- [ ] Sei reaplicar uma regra em outro mês com `corrige_df` + a função de verificação.
+
+---
+
+## Tema 09 · Consistência, temporalidade e sugestão de regras
+
+### Objetivo
+
+Fechar as dimensões restantes e usar o `ConstraintSuggestionRunner` para o PyDeequ sugerir regras a partir dos dados.
+
+### Antes de começar
+
+- Temas 03 e 08 concluídos.
+
+### Passo a passo
+
+**Passo 1 — Consistência**
+
+No notebook, a função de verificação de consistência ficou vazia (célula sem código) e a explicação estava em uma imagem colada na célula.
+
+> ⚠️ Verificar na Alura: qual regra de consistência foi aplicada na aula (a função não foi registrada no notebook nem nas anotações).
+
+**Passo 2 — Temporalidade via sugestões**
+
+Em vez de criar um check manual para temporalidade, a aula verifica o que a biblioteca sugere como testes para a coluna. O mesmo mecanismo serve para descobrir regras em qualquer base nova.
+
+**Passo 3 — Gerar as sugestões**
+
+```python
 from pydeequ.suggestions import *
-```
 
-> Criando as Sugestões
-
-As sugestões são geradas utilizando o `ConstraintSuggestionRunner`. É necessário informar o DataFrame (df) e adicionar as regras desejadas, como a DEFAULT() para sugestões básicas:
-```py
 sugestoes = (
     ConstraintSuggestionRunner(spark)
     .onData(df)
@@ -485,34 +767,86 @@ sugestoes = (
     .run()
 )
 ```
-O `ConstraintSuggestionRunner()` é o construtor responsável por sugerir as restrições mais adequadas. onData() define os dados a serem trabalhados e `addConstraintRule(DEFAULT())` adiciona o tipo de regra padrão. O `.run()` executa a geração das sugestões.
 
-> Acessando e Interpretando as Sugestões
+- `ConstraintSuggestionRunner(spark)` — construtor que sugere as restrições mais adequadas.
+- `.onData(df)` — dados a serem trabalhados.
+- `.addConstraintRule(DEFAULT())` — regra padrão de sugestões básicas.
+- `.run()` — executa a geração.
 
-As sugestões podem ser acessadas e impressas em um loop, mostrando o nome da coluna e a descrição da sugestão:
-```py
-for sugestao in sugestoes['constraint_suggestions']:
-    print(f"Sugestão : {sugestao['column_name']} : {sugestao['description']}")
+**Passo 4 — Acessar e interpretar as sugestões**
 
-# Exemplos de Sugestões:
-
-Sugestão : REGISTRO_COMPLEXO : 'REGISTRO_COMPLEXO' has no negative values
-Sugestão : PAIS_OBRA : 'PAIS_OBRA' is not null
-Sugestão : PAIS_OBRA : 'PAIS_OBRA' has value range 'ESTADOS UNIDOS', 'BRASIL', 'INGLATERRA' for at least 94.0% of values
-```
-> Gerando o Código da Sugestão
-
-Além da descrição, a PyDeequ também pode fornecer o código correspondente à sugestão, o que facilita a implementação dos testes:
-```py
+```python
 for sugestao in sugestoes['constraint_suggestions']:
     print(f"Sugestão : {sugestao['column_name']} : {sugestao['description']}")
     print(f"teste sugerido: {sugestao['code_for_constraint']}")
 ```
-**Exemplos de Código Sugerido**:
 
-- Para `'REGISTRO_COMPLEXO'` has no negative values: teste sugerido:
-`.isNonNegative("REGISTRO_COMPLEXO")`.
+Exemplos reais da saída:
 
-- Para `'PAIS_OBRA'` has value range 'ESTADOS UNIDOS', 'BRASIL', 'INGLATERRA' for at least 94.0% of values: teste sugerido: `.isContainedIn("PAIS_OBRA", ["ESTADOS UNIDOS", "BRASIL", "INGLATERRA"], lambda x: x >= 0.94, "It should be above 0.94!")`
+- `REGISTRO_COMPLEXO` has no negative values → `.isNonNegative("REGISTRO_COMPLEXO")`
+- `REGISTRO_COMPLEXO` has less than 1% missing values → `.hasCompleteness("REGISTRO_COMPLEXO", lambda x: x >= 0.99, "It should be above 0.99!")`
+- `REGISTRO_COMPLEXO` has type Integral → `.hasDataType("REGISTRO_COMPLEXO", ConstrainableDataTypes.Integral)`
+- `PAIS_OBRA` is not null
+- `PAIS_OBRA` has value range 'ESTADOS UNIDOS', 'BRASIL', 'INGLATERRA' for at least 94.0% of values → `.isContainedIn("PAIS_OBRA", ["ESTADOS UNIDOS", "BRASIL", "INGLATERRA"], lambda x: x >= 0.94, "It should be above 0.94!")`
+- `UF_SALA_COMPLEXO` has value range 'SP', 'RJ', 'MG', 'PR', 'RS', 'SC', 'BA', 'PE', 'GO', 'CE', 'DF', 'ES', ...
 
-É crucial realizar uma interpretação humana das sugestões para ajustar os valores e as condições conforme a necessidade real do negócio, pois a biblioteca oferece um ponto de partida, mas a decisão final sobre a regra ideal é do usuário.
+### Resultado esperado
+
+Uma lista de regras candidatas com o código pronto de cada uma. É crucial a **interpretação humana** das sugestões: a biblioteca oferece o ponto de partida, mas ajustar valores e condições à necessidade real do negócio — e decidir a regra final — é responsabilidade de quem conhece os dados (a tríade do Tema 01).
+
+### Erros comuns
+
+- **Aceitar toda sugestão sem revisar:** sugestão descreve o dado como ele está hoje, inclusive os defeitos; regra boa descreve como ele deveria estar.
+- **Limiar colado no observado:** se hoje são 94,0%, exigir 94,0% faz qualquer variação normal reprovar; deixe margem.
+
+### Checklist
+
+- [ ] Gerei sugestões com `DEFAULT()` e li descrição + código de cada uma.
+- [ ] Sei explicar por que sugestão não é regra pronta.
+
+---
+
+## Glossário rápido
+
+| Termo | Significado |
+|---|---|
+| Qualidade de dados | Dados que representam fielmente a realidade e estão disponíveis quando necessários |
+| Owner dos dados | Área/pessoa proprietária, com o maior conhecimento de negócio sobre os dados |
+| DAMA | Data Management Association; framework das seis dimensões de qualidade |
+| Acurácia | Proximidade do dado em relação à realidade material |
+| Completude | Presença dos dados necessários; fração de registros não nulos |
+| Consistência | Coerência do dado com o restante da base, especialmente ao longo do tempo |
+| Unicidade | Registros que devem ser únicos não se repetem |
+| Validade | Valor dentro do conjunto aceitável da realidade |
+| Temporalidade | Dado atualizado e disponível no tempo certo |
+| PyDeequ | Biblioteca Python (sobre Spark/Deequ) de testes de qualidade de dados |
+| Analyzer | Objeto que mede uma métrica (Size, Completeness, Mean...) |
+| Profile | Perfil estatístico de uma coluna (completude, distintos, média, min/max...) |
+| Check | Condição de qualidade com nível Warning ou Error |
+| Constraint | A condição específica dentro de um check |
+| VerificationSuite | Agrupa e executa checks sobre um DataFrame |
+| Hint | Mensagem explicativa exibida quando uma condição falha |
+| Compliance | Fração de registros que atendem a uma regra tipo SQL |
+| Suggestion | Regra candidata gerada automaticamente a partir dos dados |
+
+## Modelo para as próximas aulas
+
+```markdown
+## Aula XX · Nome da aula
+
+### Objetivo
+
+### Antes de começar
+
+### Passo a passo
+
+### Código
+
+### Resultado esperado
+
+### Erros comuns
+
+### Checklist
+
+- [ ]
+```
