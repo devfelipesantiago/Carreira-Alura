@@ -36,7 +36,7 @@ O curso não gira em torno de uma única empresa fictícia: ele usa **exemplos r
 
 **A pergunta central do curso:** para qualquer tabela, relatório ou número final, você consegue responder *de onde veio cada informação, quais transformações ela sofreu, quem é responsável por cada etapa e o que é impactado se algo mudar ou quebrar?* Se a resposta é "não sei", falta linhagem.
 
-> ⚠️ Verificar na Alura: a numeração interna das anotações originais tem saltos (a Aula 01 começa no item 2 e pula do 3 para o 5; a Aula 02 pula do 1 para o 3), o que sugere vídeos/exercícios não anotados. Confirmar os títulos completos das tarefas de cada aula na plataforma.
+> **Numeração das anotações:** os saltos na numeração interna são exercícios, “Para saber mais”, “Mão na massa” e “O que aprendemos?” — não são vídeos faltantes.
 
 ---
 
@@ -218,7 +218,7 @@ Existem dois níveis principais de granularidade para mapear a linhagem de dados
 - [ ] Classifiquei bases que conheço por criticidade e nível de linhagem adequado.
 - [ ] Sei citar os 5 benefícios.
 
-> ⚠️ Verificar na Alura: a numeração original pula do item 1 (tipos) para o 3 (benefícios) — confirmar se houve um item 2 (vídeo ou exercício) não anotado.
+> **Item 2 da Aula 02:** é o exercício “Implementando a linhagem em uma empresa de madeira”, que compara linhagem em nível de coluna × nível de tabela — não é um vídeo faltante.
 
 ---
 
@@ -341,7 +341,7 @@ Para implementar linhagem de dados de forma sustentável em uma empresa, o ponto
 - [ ] Sei por que registrar linhagem nos metadados/catálogo é o caminho eficiente.
 - [ ] Sei o que o OpenMetadata unifica além de metadados.
 
-> ⚠️ Verificar na Alura: se o curso apresenta um modelo/template de Política de Linhagem de Dados ou critérios de escolha de ferramenta além do OpenMetadata.
+> **Template e escolha de ferramenta:** o curso não traz modelo/template de Política de Linhagem nem critérios de escolha de outras ferramentas. O OpenMetadata é o indicado por exigir pouca instalação, ser open source e gratuito, e integrar metadados, catálogo e linhagem.
 
 ---
 
@@ -432,7 +432,7 @@ Olhar para a direita responde à pergunta: *"Se esta base mudar ou quebrar, o qu
 - [ ] Rastreie a origem até as camadas *raw*/*staging* e o impacto até os dashboards.
 - [ ] Abri o **Edge information** de uma coluna.
 
-> ⚠️ Verificar na Alura: as anotações originais diziam que a aba Lineage seria "tema das próximas aulas", mas o curso anotado termina na Aula 05 — confirmar se há tarefas finais (exercício, "faça como eu fiz", conclusão) não anotadas e se o sandbox/versão do OpenMetadata continua o mesmo.
+> **Fechamento do curso:** depois da prática vêm “Para ir mais fundo”, “O que aprendemos?” e a Conclusão. O sandbox usado é o `sandbox.open-metadata.org`, com dados fictícios; a versão do OpenMetadata não é indicada na aula (o quadro da gravação mostrava a 1.3.4).
 
 ---
 

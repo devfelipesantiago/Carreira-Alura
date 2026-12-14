@@ -24,8 +24,9 @@ Para cada aula, siga sempre esta ordem:
 | 02 | Metadados de dados não estruturados: imagens e vídeos | Anotada |
 | 03 | Metadados em arquivos Parquet: schema, alteração e persistência | Anotada |
 | 04 | Gestão de metadados: repositório central e metadados ativos | Anotada |
+| 05 | Aprofundando na gestão de metadados | Anotada |
 
-> ⚠️ Verificar na Alura: os títulos oficiais das aulas. A divisão acima segue a numeração do notebook do curso (`Notebooks/Curso de metadados 1.1.ipynb`: itens 2.3–2.5, 3.1–3.4 e 4.1–4.2) e os temas das anotações originais.
+> **Títulos oficiais das aulas:** 01 “O que são metadados”; 02 “Extraindo Metadados”; 03 “Metadados em dados estruturados”; 04 “Como gerir metadados”; 05 “Aprofundando na gestão de metadados”. A divisão por temas acima segue a numeração do notebook do curso (`Notebooks/Curso de metadados 1.1.ipynb`: itens 2.3–2.5, 3.1–3.4 e 4.1–4.2) e as anotações originais.
 
 ## O contexto do curso
 
@@ -528,7 +529,7 @@ dados.schema.metadata
 # {b'autor': b'Pedro', b'origem': b'Dados de resultados da liga japonesa de futebol masculino', b'data_de_ingestao': b'04/05/2024', b'palavras_chave': b'Esportes, Futebol, Jap\xc3\xa3o, Liga Japonesa, Resultados por temporada', b'descricao': b'Esse conjunto de dados informa sobre resultados das partidas da liga japonesa de futebol masculino entre os anos de 2012 a 2022.'}
 ```
 
-> ⚠️ Verificar na Alura: o item 3.3 do notebook não aparece entre o 3.2 (alterando metadados) e o 3.4 (escrevendo os novos metadados). Confirmar o que foi tratado nele.
+> **Item 3.3:** não existe como título no curso. Na Aula 03, o item 3 é “Para saber mais: Schemas”: schema de banco relacional organiza tabelas, tipos, relações e restrições voltado a integridade e consistência; schema Parquet define tipos em formato colunar, com compressão, leitura seletiva de colunas e evolução flexível sem reescrever o arquivo todo — voltado a análise em grande escala.
 
 ### Passo 4 — Persistir: gravar o novo arquivo Parquet
 
@@ -657,7 +658,7 @@ metadados
 
 > **Objetivo do repositório central:** ter um único local para pesquisar e encontrar informações sobre diversas bases de dados disponíveis; garantir que pesquisadores possam encontrar dados ou solicitar a adição de novas bases; centralizar o acesso à informação sobre as bases de dados do laboratório.
 
-> ⚠️ Verificar na Alura: o item 4.2 do notebook ("Criando metadados de negócio") ficou só no título, sem código nem anotações. Confirmar o que foi criado nele — provavelmente os campos de negócio do repositório.
+> **Item 4.2:** “Criando metadados de negócio” não existe como título no curso. Na Aula 04, o item 2 é “Trabalhando com dados da ONU”: metadados de negócio explicam colunas e termos em linguagem compreensível, enquanto os técnicos descrevem tipos, formatos e localização; dicionários separados se desatualizam, ao contrário dos metadados embutidos no Parquet. O exemplo usa o conjunto de refugiados (`dataset.txt`, separado por `;`, com país de origem/destino, ano, sexo, faixa etária e tipo refugiado/asilado). A criação prática vem no item seguinte, o repositório central, com os campos `nome_fisico`, `nome_logico`, `descricao` e `palavras_chave` salvos em CSV como repositório único consultável.
 
 ### Passo 4 — Metodologias de gestão: passivos × ativos
 

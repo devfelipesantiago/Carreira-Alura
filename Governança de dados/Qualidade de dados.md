@@ -32,7 +32,7 @@ As anotações originais não traziam a numeração oficial das primeiras aulas;
 | 08 | DAMA na prática: acurácia, validade, completude e unicidade | Anotado |
 | 09 | Consistência, temporalidade e sugestão de regras | Anotado |
 
-> ⚠️ Verificar na Alura: nome oficial do curso e numeração/títulos exatos das aulas dos temas 01 a 03.
+> **Aulas oficiais do curso:** 01 O que é qualidade de dados?; 02 O Framework FMI para qualidade de dados; 03 O Framework Dama de qualidade de dados; 04 Qualidade de dados na prática; 05 Se aprofundando na Pydeequ. Os temas deste guia desdobram essas aulas.
 
 ## O contexto do curso
 
@@ -41,7 +41,7 @@ Dois cenários atravessam o curso:
 - **Cenário de negócio (conceitos):** a diretora de vendas de uma distribuidora de filmes precisa consolidar as vendas de três canais — aplicativo, telefone e site — e bater os números com o financeiro. Os números não batem: esse é o problema de qualidade de dados que motiva os temas 01 a 03.
 - **Cenário prático (PyDeequ):** dados diários de bilheteria de filmes por distribuidora (arquivo `bilheteria-diaria-obras-por-distribuidoras-2023-12.csv`), com colunas como `DATA_EXIBICAO`, `TITULO_ORIGINAL`, `NOME_SALA`, `PUBLICO`, `MUNICIPIO_SALA_COMPLEXO` e `UF_SALA_COMPLEXO`. É sobre esse DataFrame que rodam Analyzers, Profiles, Checks e sugestões de regras.
 
-> ⚠️ Verificar na Alura: a fonte oficial dos dados de bilheteria usados na prática (não estava registrada nas anotações nem no notebook).
+> **Fonte oficial:** ANCINE (Agência Nacional do Cinema), dados de bilheteria de filmes de dezembro de 2023 a fevereiro de 2024.
 
 ---
 
@@ -152,7 +152,7 @@ O FMI é uma solução para garantir a qualidade de dados estabelecendo **princ�
 
 - **Interpretação e disponibilidade:** dados acessíveis e compreensíveis para o público-alvo. Exemplo prático: evitar termos em inglês nos conjuntos de dados se a organização opera majoritariamente em português.
 
-> ⚠️ Verificar na Alura: o significado da sigla FMI e a referência oficial do framework (não estava nas anotações).
+> **FMI** é o Fundo Monetário Internacional. Os cinco princípios do framework são: necessidade do usuário, custo-benefício, transparência, integridade científica e melhoria contínua.
 
 ### Resultado esperado
 
@@ -257,7 +257,7 @@ Subir o ambiente Spark com PyDeequ, carregar os dados de bilheteria e corrigir o
 %pip install pydeequ
 ```
 
-> ⚠️ Verificar na Alura: as versões recomendadas. No notebook, o texto dizia PySpark 3.3.4 e PyDeequ 1.1.0, mas o código instalou PySpark 3.5.3 e o PyDeequ já instalado era o 1.6.0.
+> **Versões recomendadas pelo curso:** `pyspark==3.3.4` e `PyDeequ==1.1.0`. No notebook, o código instalou PySpark 3.5.3 e o PyDeequ já instalado era o 1.6.0 — divergência registrada; para reproduzir a aula, prefira as versões recomendadas.
 
 **Passo 2 — Definir a variável de ambiente e importar**
 
@@ -645,7 +645,7 @@ def corrige_df(df):
     return df
 ```
 
-> ⚠️ Verificar na Alura: no notebook, `df_janeiro` e `df_fevereiro` foram lidos do **mesmo arquivo** de 2023-12 (ambos com 141.350 linhas). Confirmar os arquivos corretos de cada mês antes de reaplicar a regra.
+> **Atenção ao notebook:** `df_janeiro` e `df_fevereiro` foram lidos do **mesmo arquivo** de 2023-12 (ambos com 141.350 linhas). Isso é erro de caminho não trocado: os meses de comparação são janeiro e fevereiro de 2024. Corrija os caminhos antes de reaplicar a regra.
 
 **Passo 2 — Validade: os rótulos estão no conjunto esperado?**
 
@@ -749,7 +749,7 @@ Fechar as dimensões restantes e usar o `ConstraintSuggestionRunner` para o PyDe
 
 No notebook, a função de verificação de consistência ficou vazia (célula sem código) e a explicação estava em uma imagem colada na célula.
 
-> ⚠️ Verificar na Alura: qual regra de consistência foi aplicada na aula (a função não foi registrada no notebook nem nas anotações).
+> O curso não apresenta função/regra específica de consistência: define o conceito — dado coerente ao longo do tempo e com o restante do banco — e deixa a consistência como atividade. Por isso a célula ficou vazia.
 
 **Passo 2 — Temporalidade via sugestões**
 

@@ -37,7 +37,7 @@ Para cada aula, siga sempre esta ordem:
 - **Base de exemplo das aulas práticas:** uma base pública de autoridades navais (`autoridades_navais.csv`), usada porque dados reais de pacientes não devem ser expostos por questões de privacidade. Arquivos de apoio: `nomes_comuns.txt` e `sobrenomes_comuns.txt` (dicionários de nomes brasileiros).
 - **Ferramentas:** Google Colab, Python, pandas e a biblioteca **Data Profiler** (da Capital One).
 
-> ⚠️ Verificar na Alura: as anotações originais começam na Aula 01 pelo item 4 e têm lacunas de numeração nas Aulas 03 e 05 (itens 1, 4 e 5 da Aula 03; item 3 da Aula 05). Conferir se houve conteúdo introdutório/exercícios não anotados.
+> **Numeração conferida no curso:** os saltos são tarefas e exercícios, não vídeos faltantes — Aula 01: preparando o ambiente, exercício de PII e “Faça como eu fiz” do profile; Aula 03: projeto da aula anterior, “Para saber mais” de dados sensíveis, exercício de conformidade e mão na massa de concessão de crédito; Aula 05: exercício dos princípios, “Para saber mais”, mão na massa além da LGPD, projeto final e “Para ir mais fundo”.
 
 ---
 
@@ -413,7 +413,7 @@ Para garantir conformidade com a LGPD, precisamos dominar **três pilares centra
 3. **Legítimo interesse:** permite tratar dados mesmo sem consentimento direto quando eles são necessários para viabilizar o serviço ou operação legítima.
    - *Exemplo prático:* coletar nome e endereço do comprador para conseguir entregar o produto pelos Correios.
 
-> ⚠️ Verificar na Alura: a aula apresentou essas três bases legais; conferir a lista completa das bases previstas na LGPD e em quais situações cada uma se aplica (em especial para dados sensíveis).
+> **Bases citadas no curso:** além das três acima, a proteção ao crédito aparece no exercício de concessão de crédito. Para **dados sensíveis**, os exemplos citados são consentimento explícito, obrigação legal ou regulatória, proteção da vida/incolumidade física e exercício regular de direitos em processos judiciais, administrativos ou arbitrais. O curso **não enumera a lista completa** de bases da LGPD — trabalha com exemplos e remete às demais bases específicas.
 
 #### Passo 5 — Pilar 3: finalidade
 
@@ -589,7 +589,7 @@ Fechar o curso com **Privacy by Design**: os 7 princípios para embutir privacid
 4. **Respeito pela privacidade da pessoa usuária:**
    - É o princípio ético que guia todos os demais: tratar os dados de forma minimalista, coletando apenas o necessário e usando exclusivamente para os fins pertinentes ao negócio — o que naturalmente mantém a empresa alinhada à LGPD.
 
-> ⚠️ Verificar na Alura: o princípio 6 (segurança de ponta a ponta / ciclo de vida completo) aparece na lista dos 7, mas o detalhamento anotado cobre os demais; conferir se houve aprofundamento dele (coleta → uso → descarte) não registrado.
+> **Visibilidade e transparência aprofundadas no curso:** tudo deve ser aberto à fiscalização — gestão, práticas e tecnologia, incluindo código, controles e decisões. A pessoa usuária deve poder saber **quem acessa seus dados, quando, como e por quê**; na prática, isso pede controle de acesso e logs, auditorias periódicas, políticas de privacidade claras, prestação de contas e, quando possível, código aberto auditável. O caso ePetition (Escócia) ilustra transparência sem exposição: opção de ocultar nome/endereço, assinatura anônima e divulgação prévia do uso dos dados.
 
 #### Passo 4 — Engenharia da minimização na prática
 

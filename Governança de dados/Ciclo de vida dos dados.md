@@ -18,7 +18,7 @@ Para cada tema, siga sempre esta ordem:
 
 ## Progresso do curso
 
-As anotações originais não registravam número nem título oficial das aulas, então o guia está organizado por tema, na ordem em que o conteúdo foi anotado.
+O guia está organizado por tema, na ordem das aulas oficiais do curso (listadas abaixo da tabela).
 
 | Tema | Assunto | Status |
 |---|---|---|
@@ -32,7 +32,7 @@ As anotações originais não registravam número nem título oficial das aulas,
 | 08 | Benefícios: qualidade, custos, usabilidade, conformidade e accountability | Anotado |
 | 09 | Objetivo final: do Big Data ao Good/Smart Data | Anotado |
 
-> ⚠️ Verificar na Alura: nome oficial do curso, número e títulos exatos das aulas, e se há temas além dos anotados aqui (ex.: ferramentas de catálogo usadas em aula, exercícios e gabaritos).
+> **Aulas oficiais do curso:** 01 Estudando ciclo de vida; 02 O ciclo de vida dos dados; 03 Exemplo de ponta a ponta; 04 Porque gerir dados com ciclo de vida?; 05 Objetivos do ciclo de vida dos dados (Good/Smart Data). Os temas acima seguem essa ordem.
 
 ## O contexto do curso
 
@@ -174,7 +174,7 @@ Uma coleta justificada: só o dado necessário, com método definido, finalidade
 - [ ] Respondi às três perguntas essenciais (necessidade, método, direito).
 - [ ] Sei diferenciar ETL de ELT e dizer onde a transformação acontece em cada um.
 
-> ⚠️ Verificar na Alura: critérios práticos para escolher ETL × ELT e ferramentas de coleta citadas em aula, se houver.
+> **ETL × ELT no curso:** ETL transforma antes de carregar, indicado quando o destino exige o dado já formatado/modelado; ELT carrega primeiro e transforma no destino, mais flexível para exploração e novos usos. O curso não nomeia ferramentas de coleta/ETL/ELT.
 
 ---
 
@@ -232,7 +232,7 @@ Dados guardados em estrutura pensada para o tipo e para o uso futuro, com respon
 - [ ] Respondi às seis perguntas do armazenamento para a base em questão.
 - [ ] O tipo de armazenamento escolhido combina com o tipo de dado.
 
-> ⚠️ Verificar na Alura: exemplos de tecnologias de armazenamento citados em aula e critérios de escolha entre relacional, não relacional e arquivo, além dos do Tema 07.
+> **Escolha do armazenamento no curso:** as categorias citadas são arquivo/pasta, banco relacional, banco não relacional/documentos e data lake, sem produtos comerciais específicos. Critérios: volume, estrutura, velocidade de acesso, complexidade das relações, custo, escalabilidade, segurança/conformidade, uso transacional × analítico e nuvem × on-premises.
 
 ---
 
@@ -302,7 +302,7 @@ Acesso concedido (ou negado) pelo owner, com finalidade, escopo de pessoas e pra
 - [ ] Respondi às oito perguntas essenciais antes de solicitar.
 - [ ] Finalidade, pessoas autorizadas e prazo do acesso estão registrados.
 
-> ⚠️ Verificar na Alura: como o processo formal de solicitação de acesso é descrito em aula (ferramenta, fluxo de aprovação, registro da anuência).
+> **Solicitação formal de acesso no curso:** localizar o conjunto no catálogo de dados (exemplos citados: OpenMetadata e Apache Atlas), solicitar ao Data Owner preenchendo formulário com finalidade/uso e perfil/nível necessário, obter a aprovação do owner e usar acesso limitado, temporário e revogável. O curso não define SLA/prazo de resposta.
 
 ---
 
@@ -419,7 +419,7 @@ Dado expurgado de todas as cópias conhecidas, usuários e área de armazenament
 - [ ] Dependências verificadas com as áreas que usam o dado.
 - [ ] Expurgo efetivo executado e áreas notificadas.
 
-> ⚠️ Verificar na Alura: prazos de retenção e métodos de expurgo citados em aula (ex.: como tratar backups e dados que a lei obriga a manter por um período).
+> **Retenção e expurgo no curso:** não há prazos numéricos nem tabela de retenção legal — decide-se por valor do dado, exigência legal/regulatória/contratual, custo de manter e risco. Métodos: excluir, arquivar, anonimizar/pseudonimizar e destruir a mídia. Atenção: cópias/backups podem continuar existindo após a exclusão principal; havendo investigação ou litígio, a exclusão deve ser suspensa (retenção legal).
 
 ---
 
@@ -575,7 +575,7 @@ Você consegue narrar o ciclo inteiro de um dado real: onde ele nasce, onde mora
 - [ ] Sei reproduzir o caminho de recuperação: catálogo → owner → finalidade → anuência → extração.
 - [ ] Sei explicar o achado do uso (cliques × idade) e a decisão de descarte.
 
-> ⚠️ Verificar na Alura: se o curso detalha a consulta de junção/idade em SQL ou só conceitualmente, e se há exercício prático sobre esse exemplo.
+> **Junção/idade no curso:** o exemplo é conceitual, sem código SQL — juntar comportamento e cadastro pelo identificador do cliente, derivar a idade da data de nascimento, filtrar a faixa de 20 a 40 anos, contar cliques até a finalização e montar o relatório.
 
 ---
 
@@ -709,7 +709,7 @@ Você consegue diagnosticar uma organização (ou uma base) pelas cinco caracter
 - [ ] Sei listar as cinco características do Good/Smart Data de memória.
 - [ ] Sei explicar o papel de profiles, data stewards e usuários na interpretabilidade.
 
-> ⚠️ Verificar na Alura: se o curso fecha com algum framework, métrica ou roteiro de implantação do ciclo de vida além das cinco características.
+> **Fechamento do curso:** não há framework formal nem roteiro de implantação faseado. A orientação é provar o valor comparando antes/depois em custo, eficiência, qualidade, risco/conformidade e geração de valor.
 
 ---
 
