@@ -41,7 +41,7 @@ As anotações originais não estavam divididas por número de aula, então o pr
 - **Evolução ao longo do curso:** o Minishop ganha um Data Warehouse modelado (matriz dimensional, dimensões e fatos), depois um Data Lake em camadas (Bronze, Prata e Ouro) e, por fim, uma arquitetura final com Lakehouse.
 - **Meta do curso:** entender por que essas arquiteturas existem, o que cada uma resolve e como elas se combinam — não é um curso de ferramenta específica.
 
-> ⚠️ Verificar na Alura: as anotações não registram detalhes do Minishop como volume de dados, sistemas de origem nomeados ou responsáveis pelo projeto. Se a aula apresentar esses dados, vale acrescentar aqui.
+Detalhes confirmados no curso: o Minishop é um **pequeno e-commerce de produtos físicos** e o sistema de origem é o **OLTP próprio** da empresa. O uso analítico é da diretoria e das áreas de financeiro, marketing e estoque. Volume numérico de dados e responsáveis nomeados pelo projeto **não constam no curso**.
 
 ### O mapa da arquitetura, em uma frase por peça
 
@@ -122,7 +122,7 @@ O esquema abaixo mostra o banco OLTP relacional normalizado, desenhado para evit
 
 *Esquema de banco de dados OLTP relacional normalizado para evitar redundância e garantir a integridade dos dados.*
 
-> ⚠️ Verificar na Alura: nas anotações originais esta imagem estava sob o título "Diagrama de Chen". Confirmar se a aula chama o esquema assim e quais entidades/atributos ela destaca, para anotar a leitura do diagrama.
+Leitura do diagrama: é de fato um **diagrama de Chen** (confirmado no curso). As entidades são **cliente, pedido, item, produto, categoria, fatura e estoque**, ligadas pelos relacionamentos **faz, contém, pertence, desconta e gera**.
 
 ### Código
 
@@ -364,7 +364,10 @@ O ponto de partida é o esquema do DW do Minishop:
 
 ![Matriz Dimensão](/Arquiteturas/image/BD.png)
 
-> ⚠️ Verificar na Alura: as anotações guardam apenas a imagem do esquema, sem transcrever tabelas, colunas ou relacionamentos. Revisitar a aula e listar aqui as tabelas de fato e de dimensão do Minishop com seus principais atributos.
+Transcrição do esquema (modelo estrela):
+
+- **Fatos:** `Fato_Vendas` (medidas de quantidade, valor de venda/custo, margem e ticket), `Fato_Estoque` (saldo em estoque) e `Fato_Financeiro` (valor a receber, valor em atraso e faixa de aging).
+- **Dimensões:** Tempo, Cliente (cidade, estado e faixa etária), Produto (nome e categoria) e Dispositivo. Promoção entra como atributo/dimensão Tipo 1 e a aging list apoia o financeiro.
 
 #### Passo 2 — Montar a matriz dimensional
 
@@ -381,7 +384,7 @@ Como ler e montar (procedimento geral):
 3. Marque o cruzamento quando aquela dimensão descreve aquele fato.
 4. Dimensão marcada em vários fatos = dimensão compartilhada (conforme): deve ser a mesma tabela para todos.
 
-> ⚠️ Verificar na Alura: transcrever o conteúdo das duas imagens da matriz (quais fatos nas linhas, quais dimensões nas colunas e quais cruzamentos estão marcados no Minishop). Sem isso, o passo acima é o procedimento genérico, não o resultado da aula.
+Resultado da matriz do Minishop: faturamento, margem, ticket médio e número de pedidos cruzam com **tempo, cliente, produto e dispositivo**; clientes novos cruzam com tempo e cliente; estoque, com tempo e produto; e o financeiro, com tempo, cliente e aging. Taxa de cancelamento aparece como indicador possível.
 
 #### Passo 3 — Atributos degenerados: o que fica na fato sem virar dimensão
 
@@ -505,7 +508,7 @@ Exemplo de lookup com a dimensão preenchida:
 
 Ordem prática que isso impõe: **dimensões são carregadas antes dos fatos**, porque a fato precisa encontrar a surrogate key de cada membro no momento da carga.
 
-> ⚠️ Verificar na Alura: as anotações não registram o que acontece quando o lookup não encontra o membro na dimensão (ex.: membro desconhecido/inferido). Confirmar a estratégia ensinada na aula.
+Lookup sem correspondência: o curso **não apresenta uma estratégia formal** para esse caso (nada de membro desconhecido/inferido) — ele pressupõe as dimensões já carregadas antes dos fatos, como na ordem prática acima.
 
 #### Passo 4 — SCD Type 2: preservar o histórico de mudanças
 
@@ -513,7 +516,7 @@ Em alguns casos, como nas **Slowly Changing Dimensions (SCD) Type 2**, quando um
 
 Isso preserva o histórico completo das mudanças e garante que as análises reflitam o contexto de cada período: a venda de 2024 continua associada ao endereço que o cliente tinha em 2024, e não ao endereço atual.
 
-> ⚠️ Verificar na Alura: as anotações citam o SCD Type 2 sem detalhar as colunas de controle (data de início/fim de vigência, flag de registro atual) nem como a surrogate key muda entre versões do mesmo membro. Confirmar na aula antes de implementar.
+Colunas de controle do SCD Type 2 no curso: **`ValidFrom`/`ValidTo`** delimitam a vigência de cada versão (a versão vigente vai até `9999-12-31`) e uma **flag marca a versão atual**. Cada nova versão recebe uma **nova surrogate key**, mantendo a mesma chave natural — e a fato aponta para a surrogate key válida na data do fato.
 
 #### Passo 5 — Carga inicial × carga incremental
 
@@ -538,7 +541,7 @@ Três estratégias, conforme o que a fato oferece para identificar registros:
 2. **Baseada na combinação de chaves substitutas das dimensões:** usada quando a tabela de fatos **não tem chave natural própria** — a combinação das surrogate keys das dimensões é o que identifica o registro.
 3. **Reprocessamento baseado no período de tempo:** elimina todos os dados de um período específico da fato e recarrega todos os dados desse período. Lida bem com novos registros, modificações **e exclusões**, mas exige a leitura completa do período.
 
-> ⚠️ Verificar na Alura: as anotações descrevem as estratégias em uma frase cada. Confirmar os detalhes de implementação ensinados (como detectar o que mudou desde a última carga, como tratar exclusões nas estratégias 1 e 2, e o tamanho típico da janela de reprocessamento).
+Detalhes de implementação do curso: a detecção de mudanças combina **chave natural + data de atualização + comparação de atributos**. Para exclusões não há soft-delete formal — quem cobre exclusões e registros atrasados é a **janela de reprocessamento** (delete + reload do período, estratégia 3). A primeira carga é completa; as seguintes são incrementais.
 
 #### Passo 8 — Processos de ETL no Minishop (imagens da aula)
 
@@ -558,7 +561,7 @@ Carga 3 (factual):
 
 ![CargasFactuais](/Arquiteturas/image/cargaFato3.png)
 
-> ⚠️ Verificar na Alura: as quatro imagens acima (cargas dimensionais e cargas factuais 1–3) não têm descrição em texto nas anotações. Revisitar a aula e registrar aqui, para cada carga: origem, destino, estratégia usada e o que muda de uma carga para a outra.
+Leitura das imagens: o curso apresenta três abordagens de ETL e o Minishop usa um **programa com SQL/DuckDB**. A ordem é **dimensões primeiro, fatos depois**, com orquestração das cargas. Na evolução para Lakehouse, o ETL passa a consumir a camada **Silver**.
 
 ### Código
 
@@ -666,7 +669,7 @@ Quem usa o Data Lake:
 
 ![datalake](/Arquiteturas/image/datalake.png)
 
-> ⚠️ Verificar na Alura: a imagem "quem usa o DL" não tem descrição em texto nas anotações. Registrar aqui quais perfis/ferramentas a aula mostra consumindo cada camada.
+Quem usa cada camada, segundo a aula: **Bronze** — engenharia de dados; **Prata (Silver)** — cientistas e analistas de dados e engenharia; **Ouro** — áreas de negócio e BI.
 
 #### Passo 3 — Entender a mudança de fluxo: de ETL para EL
 
@@ -702,7 +705,11 @@ Formatos muito utilizados:
 
 ![Data Lake no Minishop](/Arquiteturas/image/DL_Minishop_ouro.png)
 
-> ⚠️ Verificar na Alura: as três imagens do Data Lake do Minishop não têm descrição em texto nas anotações. Registrar aqui, por camada: quais fontes/datasets entram, em que formato ficam e que tratamento cada camada aplica.
+Leitura das imagens, camada por camada:
+
+- **Bronze:** dumps diários no formato original, particionados por data.
+- **Prata (Silver):** Parquet, com limpeza, desnormalização e joins.
+- **Ouro:** Parquet com agregados prontos para consumo.
 
 ### Código
 
@@ -773,11 +780,11 @@ Agora imagine pesquisar algo específico nessa biblioteca — todos os livros de
 
 1. **Formatos de arquivos otimizados:** os livros em formatos especiais (como Parquet ou Avro), que permitem encontrar rapidamente a informação sem ler o livro inteiro — projetados para leituras eficientes.
 2. **Catálogo de metadados:** um índice super detalhado da biblioteca. Ele não guarda os livros, mas sabe onde cada um está, qual o formato, quais os capítulos (esquema das colunas) e outras informações. Ferramentas como **Hive Metastore** ou **AWS Glue Catalog** fazem esse papel.
-3. **Motores de processamento analítico:** pesquisadores muito rápidos e eficientes, que usam o índice (catálogo) e os formatos especiais para encontrar e analisar o que foi pedido, executando consultas complexas diretamente nos dados do Data Lake, sem movê-los. Exemplos: **Apache Spark, Trino, Presto ou DukeDB**.
+3. **Motores de processamento analítico:** pesquisadores muito rápidos e eficientes, que usam o índice (catálogo) e os formatos especiais para encontrar e analisar o que foi pedido, executando consultas complexas diretamente nos dados do Data Lake, sem movê-los. Exemplos: **Apache Spark, Trino, Presto ou DuckDB**.
 
 Combinando os três, o Lakehouse transforma a "biblioteca flexível" (Data Lake) em ambiente de pesquisas e análises complexas e eficientes, como uma "biblioteca super organizada e especializada" (DW) — mantendo a flexibilidade e o baixo custo da biblioteca original.
 
-> ⚠️ Verificar na Alura: nas anotações o motor aparece grafado "DukeDB". Confirmar se a aula fala de **DuckDB** e corrigir aqui.
+Confirmado no curso: o motor é **DuckDB**. Spark e Databricks aparecem como exemplos de processamento, e **Iceberg, Delta Lake e Hudi** como formatos de tabela do Lakehouse.
 
 #### Passo 3 — Os papéis de cada arquitetura, num e-commerce
 
@@ -810,7 +817,7 @@ Imagine uma grande empresa de e-commerce que vende produtos online.
 
 ![Data Warehouse no Minishop](/Arquiteturas/image/ETL_DW_Arquitetura.png)
 
-> ⚠️ Verificar na Alura: as duas imagens da arquitetura final do Minishop não têm descrição em texto nas anotações. Registrar aqui os componentes de cada desenho (fontes, camadas, ferramentas de processamento, consumidores) e como as duas arquiteturas se relacionam no projeto.
+Leitura das imagens: o fluxo final é **OLTP → Bronze → Silver → Ouro → DW** (modelo estrela para BI e camada semântica), com a alternativa de consumo direto da camada Ouro.
 
 ### Código
 
@@ -892,7 +899,7 @@ Ela se apoia em três pilares:
 
 A governança atua como **camada transversal** na arquitetura: documenta, monitora e controla o uso dos dados, transformando-os em um ativo confiável para a empresa. Ferramentas que ajudam a implementar essas práticas: **DataHub, Amundsen, Atlan e Alation**.
 
-> ⚠️ Verificar na Alura: o título original deste trecho nas anotações era "Governança de dados no DW e DWH". Confirmar se a aula diferencia governança no DW e no Lakehouse (e o que "DWH" significa nesse título), ou se trata governança de forma transversal, como o texto sugere.
+Confirmado no curso: a governança é tratada de forma **transversal a todas as camadas** — não é uma governança do DW e outra do Lakehouse.
 
 ### Código
 
