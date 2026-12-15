@@ -2,8 +2,6 @@
 
 > **Objetivo destas anotações:** ser um guia prático de consulta. Quem ler deve conseguir entender os conceitos e executar os passos mesmo sem ter assistido às aulas.
 
-> **Como foram feitas:** leitura somente leitura das 6 aulas e 70 tarefas, sem marcar concluir, sem responder exercícios e sem executar código na conta. Os gabaritos comentados são **próprios (do Batman)**, porque o gabarito oficial não fica visível antes de responder na plataforma. Responda primeiro na Alura e só depois abra o `<details>`.
-
 ## Como usar este documento
 
 Para cada aula, siga sempre esta ordem:
