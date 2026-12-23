@@ -2,7 +2,7 @@
 
 Projeto educacional da formação Alura com duas DAGs: processamento de CSV de vendas e coleta de cotação USD-BRL. O foco é explicitar dependências, validar entradas e separar a orquestração das funções de processamento.
 
-A documentação descreve os arquivos analisados. Não houve execução do cluster ou confirmação de envio de alertas nesta revisão.
+A documentação descreve os arquivos analisados. As funções de processamento de vendas foram validadas localmente (ver "Validação local das funções de vendas"); não houve execução do cluster Airflow nem confirmação de envio de alertas.
 
 ## Arquitetura
 
@@ -141,7 +141,38 @@ Logs mostram arquivo, quantidade de linhas e destino. O retorno da extração tr
 | API com erro HTTP | Falha na coleta e retry |
 | SMTP indisponível | Registro da falha de notificação |
 
-Esses critérios não representam testes realizados nesta revisão.
+Os casos de CSV válido, coluna obrigatória ausente e CSV sem registros foram executados localmente nas funções de `helpers/vendas.py` (seção seguinte). Sensor, API e SMTP seguem como critérios a verificar no ambiente Airflow completo.
+
+## Validação local das funções de vendas
+
+Em 23/12/2026, as funções de `helpers/vendas.py` foram executadas fora do Airflow, com Python e pandas, pelo script reproduzível [`vende-mais-airflow/scripts/validar_vendas_local.py`](vende-mais-airflow/scripts/validar_vendas_local.py):
+
+```bash
+cd vende-mais-airflow
+python scripts/validar_vendas_local.py
+```
+
+Resultados observados:
+
+| Caso | Entrada | Resultado |
+|---|---|---|
+| CSV válido | `data/vendas_2026-05-23.csv` (80 linhas) | Extração, transformação e carga concluídas; resumo por categoria gerado |
+| Coluna obrigatória ausente | Mesmo CSV sem `valor_unitario` | `ValueError: Colunas faltando no arquivo: {'valor_unitario'}` |
+| CSV só com cabeçalho | `data/vendas_2026-05-22.csv` | `ValueError: Arquivo vazio` |
+| Arquivo inexistente | `data/vendas_2099-01-01.csv` | `FileNotFoundError: Arquivo não encontrado` |
+
+Resumo gerado a partir do CSV válido:
+
+```csv
+categoria,total_pedidos,valor_total_brl,ticket_medio_brl
+Beleza,22,5420.09,246.37
+Casa e Decoração,9,2877.53,319.73
+Eletrônicos,14,3796.35,271.17
+Esporte e Lazer,11,15251.17,1386.47
+Vestuário,24,7761.87,323.41
+```
+
+Isso valida a lógica de processamento e de validação de schema. Não valida o agendamento, o FileSensor, as Variables, os retries nem o callback de e-mail — esses dependem do ambiente Airflow em execução.
 
 ## Limitações
 
